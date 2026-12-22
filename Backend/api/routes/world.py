@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from api.dependencies import get_session, get_session_manager
+from api.dependencies import get_locked_session, get_session, get_session_manager
 from api.presenters import build_game_state_response, build_location_info
 from api.schemas import GameStateResponse, LinkCluesRequest, LocationInfo, MoveRequest
 from fastapi import APIRouter, Depends, HTTPException
@@ -55,7 +55,7 @@ async def list_locations(session: GameSession = Depends(get_session)):
 @router.post("/move/{session_id}", response_model=GameStateResponse)
 async def move_player(
     req: MoveRequest,
-    session: GameSession = Depends(get_session),
+    session: GameSession = Depends(get_locked_session),
     sm: SessionManager = Depends(get_session_manager),
 ):
     """Directly move the player to a connected location."""
@@ -82,7 +82,7 @@ async def move_player(
 @router.post("/clue/link/{session_id}", response_model=GameStateResponse)
 async def link_clues(
     req: LinkCluesRequest,
-    session: GameSession = Depends(get_session),
+    session: GameSession = Depends(get_locked_session),
     sm: SessionManager = Depends(get_session_manager),
 ):
     """Link two clues logically in the player's journal."""
@@ -97,7 +97,7 @@ async def link_clues(
 @router.post("/pickup/{session_id}/{object_id}", response_model=GameStateResponse)
 async def pickup_object(
     object_id: str,
-    session: GameSession = Depends(get_session),
+    session: GameSession = Depends(get_locked_session),
     sm: SessionManager = Depends(get_session_manager),
 ):
     """Pick up an object from the current location into inventory."""
@@ -123,7 +123,7 @@ async def pickup_object(
 @router.post("/drop/{session_id}/{object_id}", response_model=GameStateResponse)
 async def drop_object(
     object_id: str,
-    session: GameSession = Depends(get_session),
+    session: GameSession = Depends(get_locked_session),
     sm: SessionManager = Depends(get_session_manager),
 ):
     """Drop an object from inventory at current location."""

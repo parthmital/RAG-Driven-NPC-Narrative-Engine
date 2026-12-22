@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from log_config import request_id_var, session_id_var  # noqa: E402
 
 MANAGER_MODULE = "session.manager"
+# TestClient sends "Host: testserver" for relative socket URLs.
+WS_BASE = "ws://localhost:8000/ws/game"
 
 
 class _StubEmbedder:
@@ -49,7 +51,9 @@ class _StubGraph:
         }
 
 
-class ApiTests(unittest.TestCase):
+class ApiTestCase(unittest.TestCase):
+    """A running app on a temporary data folder."""
+
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
@@ -65,9 +69,10 @@ class ApiTests(unittest.TestCase):
 
         from api.app import create_app
 
-        self.client = TestClient(create_app())
+        self.client = TestClient(create_app(), base_url="http://localhost:8000")
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
+        self.manager = self.client.app.state.session_manager
 
     def _create(self):
         response = self.client.post(
@@ -77,6 +82,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(200, response.status_code, response.text)
         return response.json()["session_id"]
 
+
+class ApiTests(ApiTestCase):
     def test_health_and_metadata(self):
         self.assertEqual(
             {"status": "ok", "ready": True}, self.client.get("/health").json()
@@ -180,7 +187,7 @@ class ApiTests(unittest.TestCase):
             404, self.client.post(f"/api/game/npc/{session_id}/ghost").status_code
         )
 
-        with self.client.websocket_connect(f"/ws/game/{session_id}") as ws:
+        with self.client.websocket_connect(f"{WS_BASE}/{session_id}") as ws:
             self.assertEqual("connected", ws.receive_json()["type"])
             ws.send_json({"type": "ping"})
             self.assertEqual("pong", ws.receive_json()["type"])
@@ -188,6 +195,12 @@ class ApiTests(unittest.TestCase):
             message = ws.receive_json()
             self.assertEqual("npc_response", message["type"])
             self.assertEqual("Welcome.", message["payload"]["npc_dialogue"])
+            self.assertNotIn("validation_errors", message["payload"])
+
+        history = self.client.get(f"/api/game/state/{session_id}").json()[
+            "dialogue_history"
+        ]
+        self.assertIn("hello", [entry["content"] for entry in history])
 
     def test_request_id_reaches_response_and_turn_pipeline(self):
         session_id = self._create()
@@ -203,7 +216,7 @@ class ApiTests(unittest.TestCase):
         )
 
     def test_unhandled_error_returns_generic_500(self):
-        manager = self.client.app.state.session_manager
+        manager = self.manager
         with mock.patch.object(
             manager, "list_sessions", side_effect=RuntimeError("disk gone")
         ), self.assertLogs("api.app", "ERROR") as logs:

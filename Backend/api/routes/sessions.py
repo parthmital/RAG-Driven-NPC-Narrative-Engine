@@ -6,7 +6,7 @@ import logging
 from typing import List
 
 import config
-from api.dependencies import get_session, get_session_manager
+from api.dependencies import get_locked_session, get_session, get_session_manager
 from api.presenters import build_game_state_response, build_session_info
 from api.schemas import (
     CreateSessionRequest,
@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from game.world_loader import load_world_seed
 from session.game_session import GameSession
-from session.manager import SessionManager
+from session.manager import SessionLimitError, SessionManager
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ async def create_session(
             occupation=req.occupation,
             reset=req.reset,
         )
-    except RuntimeError as exc:
+    except SessionLimitError as exc:
         raise HTTPException(429, str(exc)) from exc
     return build_session_info(session)
 
@@ -66,17 +66,22 @@ async def load_session(
     session_id: str, sm: SessionManager = Depends(get_session_manager)
 ):
     """Load a specific session."""
-    session = await sm.load_session(session_id)
+    try:
+        session = await sm.load_session(session_id)
+    except SessionLimitError as exc:
+        raise HTTPException(429, str(exc)) from exc
     if not session:
         raise HTTPException(404, "Session not found or corrupt")
     return build_session_info(session)
 
 
 @router.post("/save/{session_id}")
-async def save_game(session_id: str, sm: SessionManager = Depends(get_session_manager)):
+async def save_game(
+    session: GameSession = Depends(get_locked_session),
+    sm: SessionManager = Depends(get_session_manager),
+):
     """Manually save game state."""
-    if not await sm.save_session(session_id, is_auto=False):
-        raise HTTPException(404, "Session not found")
+    await sm.save_session(session.session_id, is_auto=False)
     return {"status": "saved"}
 
 
@@ -85,7 +90,7 @@ async def destroy_session(
     session_id: str, sm: SessionManager = Depends(get_session_manager)
 ):
     """End and clean up a session."""
-    if not sm.destroy_session(session_id):
+    if not await sm.destroy_session(session_id):
         raise HTTPException(404, "Session not found")
     return {"status": "destroyed", "session_id": session_id}
 

@@ -6,10 +6,12 @@ import json
 import logging
 
 from api.dependencies import get_session_manager
-from api.realtime import broadcast, ws_message
+from api.realtime import play_turn, ws_message
+from api.schemas import PlayerActionRequest
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from llm import LLMError
 from log_config import session_id_var
+from pydantic import ValidationError
 
 log = logging.getLogger(__name__)
 
@@ -31,11 +33,12 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
     """
     sm = get_session_manager(websocket)
     session = sm.get_session(session_id)
+    # Accept first: a close before it reaches browsers as code 1006, not 4004.
+    await websocket.accept()
     if not session:
         await websocket.close(code=4004, reason="Session not found")
         return
 
-    await websocket.accept()
     session.ws_connections.add(websocket)
     session_id_var.set(session.session_id)
     log.info("websocket connected")
@@ -61,13 +64,14 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
             raw = await websocket.receive_text()
             try:
                 msg = json.loads(raw)
-            except json.JSONDecodeError:
+            except ValueError:
                 await _send(websocket, "error", {"message": "Invalid JSON"})
                 continue
+            if not isinstance(msg, dict):
+                await _send(websocket, "error", {"message": "Invalid message"})
+                continue
 
-            msg_type = msg.get("type", "")
-            payload = msg.get("payload", {})
-
+            msg_type = msg.get("type")
             if msg_type == "ping":
                 await _send(websocket, "pong")
                 continue
@@ -75,14 +79,17 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
             if msg_type != "action":
                 continue
 
-            content = payload.get("content", "").strip()
+            try:
+                action = PlayerActionRequest.model_validate(msg.get("payload"))
+            except ValidationError:
+                await _send(websocket, "error", {"message": "Invalid action"})
+                continue
+            content = action.content.strip()
             if not content:
                 continue
 
             try:
-                result = await sm.process_action(session, content)
-                await broadcast(session, ws_message("npc_response", result))
-                await sm.save_session(session_id, is_auto=True)
+                await play_turn(sm, session, content)
             except LLMError as exc:
                 log.error("turn failed; llm unavailable", extra={"error": str(exc)})
                 await _send(websocket, "error", {"message": "Game engine error"})

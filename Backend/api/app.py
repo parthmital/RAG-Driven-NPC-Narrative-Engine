@@ -9,11 +9,13 @@ from contextlib import asynccontextmanager
 
 import config
 from api.routes import router as game_router, ws_router
+from api.security import RequestGuard
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from log_config import request_id_var
 from session.manager import SessionManager
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 log = logging.getLogger(__name__)
 http_log = logging.getLogger("api.http")
@@ -66,6 +68,13 @@ def create_app() -> FastAPI:
     )
     app.state.session_manager = SessionManager()
 
+    # The last middleware added runs first: request log, CORS, host, guard.
+    app.add_middleware(
+        RequestGuard,
+        allowed_origins=config.CORS_ORIGINS,
+        max_body_bytes=config.MAX_REQUEST_BYTES,
+    )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.CORS_ORIGINS,

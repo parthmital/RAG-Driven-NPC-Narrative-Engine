@@ -62,9 +62,18 @@ def _context(record: logging.LogRecord) -> dict:
 
 def _logfmt_value(value) -> str:
     text = value if isinstance(value, str) else json.dumps(value, default=str)
-    if not text or any(char in text for char in ' ="'):
+    # json.dumps also escapes line breaks, so a value cannot forge a log line
+    if not text or not text.isprintable() or any(char in text for char in ' ="'):
         return json.dumps(text)
     return text
+
+
+def _escape_controls(text: str) -> str:
+    """Keep a message on one line: request paths can hold decoded line breaks."""
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode()
+        for char in text
+    )
 
 
 class TextFormatter(logging.Formatter):
@@ -72,7 +81,7 @@ class TextFormatter(logging.Formatter):
         timestamp = datetime.fromtimestamp(record.created).strftime("%H:%M:%S.%f")[:-3]
         line = (
             f"{timestamp} {record.levelname:<7} {record.name:<20} "
-            f"{record.getMessage()}"
+            f"{_escape_controls(record.getMessage())}"
         )
         fields = _context(record)
         if fields:

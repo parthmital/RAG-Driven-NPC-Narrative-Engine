@@ -23,10 +23,20 @@ from memory.short_term import ShortTermMemory
 from schemas.events import Event, EventType
 from schemas.world_state import WorldState
 from session import save_files
-from session.dialogue import narration_entry
+from session.dialogue import narration_entry, turn_entries
 from session.game_session import GameSession
 
 log = logging.getLogger(__name__)
+
+NARRATOR_ID = "narrator"
+
+
+class SessionLimitError(RuntimeError):
+    """The server already holds the maximum number of open sessions."""
+
+
+class SessionClosedError(RuntimeError):
+    """The session was closed or reloaded while the request waited for it."""
 
 
 class SessionManager:
@@ -39,6 +49,7 @@ class SessionManager:
         self._seed: Optional[WorldState] = None
         self._initialised = False
         self._init_lock = asyncio.Lock()
+        self._load_lock = asyncio.Lock()
 
     async def initialise(self) -> None:
         """Load the world seed, embedding model, and LLM client once."""
@@ -101,6 +112,12 @@ class SessionManager:
             dialogue_history=dialogue_history,
         )
 
+    def _require_capacity(self) -> None:
+        if len(self._sessions) >= config.MAX_CONCURRENT_SESSIONS:
+            raise SessionLimitError(
+                f"Maximum concurrent sessions ({config.MAX_CONCURRENT_SESSIONS}) reached"
+            )
+
     async def create_session(
         self,
         name: str,
@@ -111,10 +128,7 @@ class SessionManager:
     ) -> GameSession:
         await self.initialise()
 
-        if len(self._sessions) >= config.MAX_CONCURRENT_SESSIONS:
-            raise RuntimeError(
-                f"Maximum concurrent sessions ({config.MAX_CONCURRENT_SESSIONS}) reached"
-            )
+        self._require_capacity()
 
         session_id = str(uuid.uuid4())
         data_dir = save_files.session_dir(session_id)
@@ -155,20 +169,29 @@ class SessionManager:
 
     async def list_sessions(self) -> List[Dict[str, Any]]:
         """List all sessions saved on disk."""
-        return save_files.list_saves()
+        return await asyncio.to_thread(save_files.list_saves)
 
     async def load_session(self, save_id: str) -> Optional[GameSession]:
         """Load a session save ("<id>" or "<id>:<manual|auto>") from disk."""
         session_id, save_type = save_files.split_save_id(save_id)
         is_auto = save_type != "manual"
-
-        if session_id in self._sessions:
-            self._sessions.pop(session_id).close()
-
-        await self.initialise()
-        data_dir = save_files.session_dir(session_id)
+        try:
+            data_dir = save_files.session_dir(session_id)
+        except save_files.InvalidSaveIdError:
+            return None
         if not data_dir.exists():
             return None
+
+        await self.initialise()
+        # One load at a time, so two requests never open the same event log.
+        async with self._load_lock:
+            await self.destroy_session(session_id)
+            self._require_capacity()
+            return await self._open_save(save_id, session_id, data_dir, is_auto)
+
+    async def _open_save(
+        self, save_id: str, session_id: str, data_dir: Path, is_auto: bool
+    ) -> Optional[GameSession]:
 
         def _load():
             store = EventStore(data_dir / config.EVENTS_DB_FILENAME)
@@ -213,12 +236,20 @@ class SessionManager:
     def get_session(self, save_id: str) -> Optional[GameSession]:
         return self._sessions.get(save_files.split_save_id(save_id)[0])
 
-    def destroy_session(self, save_id: str) -> bool:
-        session_id = save_files.split_save_id(save_id)[0]
-        session = self._sessions.pop(session_id, None)
+    def is_open(self, session: GameSession) -> bool:
+        return self._sessions.get(session.session_id) is session
+
+    async def destroy_session(self, save_id: str) -> bool:
+        """Close a session once its running turn, if any, has finished."""
+        session = self.get_session(save_id)
         if session is None:
             return False
-        session.close()
+        session_id = session.session_id
+        async with session.lock:
+            if not self.is_open(session):
+                return False
+            del self._sessions[session_id]
+            session.close()
         log.info("session closed", extra={"session": session_id})
         return True
 
@@ -248,7 +279,10 @@ class SessionManager:
     async def commit_event(
         self, session: GameSession, event: Event, advance_turn: bool = False
     ) -> None:
-        """Append a player-driven event, reduce it, and auto-save."""
+        """Append a player-driven event, reduce it, and auto-save.
+
+        The caller holds session.lock (see api.dependencies.get_locked_session).
+        """
         session.store.append(event)
         session.world = apply_event(session.world, event)
         if advance_turn:
@@ -260,6 +294,8 @@ class SessionManager:
     ) -> Dict[str, Any]:
         """Process a player action through the LangGraph pipeline."""
         async with session.lock:
+            if not self.is_open(session):
+                raise SessionClosedError(session.session_id)
             active_npc = npc_id or session.active_npc_id
 
             turn_state: TurnState = {
@@ -302,17 +338,17 @@ class SessionManager:
                     trust_change += int(event.payload.get("delta", 0))
 
             parsed = result.get("parsed_output")
-            speaker_id = active_npc or "narrator"
+            speaker_id = active_npc or NARRATOR_ID
             if parsed and parsed.speaker_id:
                 speaker_id = parsed.speaker_id
 
             npc_obj = session.world.npcs.get(speaker_id)
-            if speaker_id == "narrator":
+            if speaker_id == NARRATOR_ID:
                 npc_name = "Narrator"
             else:
                 npc_name = npc_obj.name if npc_obj else speaker_id
 
-            return {
+            reply = {
                 "npc_dialogue": result.get("npc_dialogue", "").strip(),
                 "narration": result.get("narration", "").strip(),
                 "npc_id": speaker_id,
@@ -323,6 +359,8 @@ class SessionManager:
                 "elapsed_ms": result.get("elapsed_ms", 0.0),
                 "events": events_out,
             }
+            session.dialogue_history.extend(turn_entries(player_input, reply))
+            return reply
 
     @property
     def active_session_count(self) -> int:
@@ -340,7 +378,7 @@ class SessionManager:
     async def shutdown(self) -> None:
         """Close all sessions on server shutdown."""
         for session_id in list(self._sessions.keys()):
-            self.destroy_session(session_id)
+            await self.destroy_session(session_id)
         if self._embedder:
             self._embedder.close()
         log.info("shutdown complete")

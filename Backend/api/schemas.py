@@ -7,12 +7,15 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 from schemas.world_state import WorldMetadata as GameMetadataResponse  # noqa: F401
 
+# Player details are repeated in every prompt, so they are kept short.
+MAX_IDENTITY_CHARS = 80
+
 
 class CreateSessionRequest(BaseModel):
-    name: str = Field(..., min_length=1)
-    gender: str = Field(..., min_length=1)
-    age: int = Field(..., ge=18)
-    occupation: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1, max_length=MAX_IDENTITY_CHARS)
+    gender: str = Field(..., min_length=1, max_length=MAX_IDENTITY_CHARS)
+    age: int = Field(..., ge=18, le=120)
+    occupation: str = Field(..., min_length=1, max_length=MAX_IDENTITY_CHARS)
     reset: bool = False
 
 

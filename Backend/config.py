@@ -95,13 +95,16 @@ REPAIR_MAX_TOKENS = 1024
 MAX_CONTEXT_CHARS = 16384
 
 # API server
-API_HOST = os.getenv("API_HOST", "0.0.0.0")
+# Loopback by default: the API has no authentication.
+API_HOST = os.getenv("API_HOST", "127.0.0.1")
 API_PORT = int(os.getenv("API_PORT", "8000"))
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8080")
+# Origins that may read responses, change state, and open WebSockets
 CORS_ORIGINS = _env_csv("CORS_ORIGINS", FRONTEND_URL)
+# Accepted Host headers, against DNS rebinding
+ALLOWED_HOSTS = _env_csv("ALLOWED_HOSTS", "localhost,127.0.0.1")
+MAX_REQUEST_BYTES = 64 * 1024
 DEBUG_ERRORS = _env_bool("DEBUG_ERRORS", False)
-SESSION_SECRET = os.getenv("SESSION_SECRET", os.urandom(32).hex())
-WS_HEARTBEAT_INTERVAL = 30
 MAX_CONCURRENT_SESSIONS = 50
 
 # Logging

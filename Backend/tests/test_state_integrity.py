@@ -444,7 +444,7 @@ class SessionLoadTests(unittest.TestCase):
             self.sm._sessions.pop(session.session_id).store.close()
             loaded = await self.sm.load_session(f"{session.session_id}:auto")
             self.assertEqual(expected, loaded.world.model_dump())
-            self.sm.destroy_session(session.session_id)
+            await self.sm.destroy_session(session.session_id)
 
         asyncio.run(scenario())
 
@@ -461,7 +461,7 @@ class SessionLoadTests(unittest.TestCase):
             self.assertEqual(saved, loaded.world.model_dump())
             replayed = rebuild_state(self.sm._seed, loaded.store.load_all())
             self.assertEqual(saved, replayed.model_dump())
-            self.sm.destroy_session(sid)
+            await self.sm.destroy_session(sid)
 
         asyncio.run(scenario())
 
