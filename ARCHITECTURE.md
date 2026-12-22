@@ -84,9 +84,9 @@ Dependency rules are enforced by [Backend/tests/test_architecture.py](Backend/te
 
 Inside `components/`:
 
-- `ui/` holds the custom primitives: `Button`, `IconButton`, `Tooltip`, `Modal` (dialog and side sheet with focus trap), `ChoiceGroup`, `Field`, `Stepper`, `EmptyState`, `SectionLabel` and `ArchFrame` (the arch that frames the emblem on the title and boot screens), and the themed `sonner` toaster.
-- `layout/` holds the game shell (`GameLayout`, `GameNavigation`), `BootGate`, and `MasterDetail`, which the Map and People pages share.
-- `game/` holds the transcript (`DialoguePanel`), the composer (`PlayerInputDock`), `TrustScale`, `PauseMenu`, and `scene/`, the room panel split into place, people, objects, and player sections.
+- `ui/` holds the custom primitives: `Button`, `IconButton`, `Tooltip`, `Modal` (dialog and side sheet with focus trap), `ChoiceGroup`, `Field`, `Stepper`, `EmptyState`, `SectionLabel` and `Ornament` (the gold rule under titles), and the themed `sonner` toaster.
+- `layout/` holds the game shell (`GameLayout`, `GameNavigation`), `BootGate`, `MasterDetail`, which the Map and People pages share, and `SplitPage`, which New game, Journal, and Load game share.
+- `game/` holds the transcript (`DialoguePanel`), the composer (`PlayerInputDock`), `TrustScale` (with its compact `TrustBar`), `MapChart` (placed by the pure `lib/mapLayout.ts`), `ConnectionStatus`, `PauseMenu`, and `scene/`, the room panel split into place, objects, and player sections.
 
 `hooks/useSavedSessions.ts` fetches the save list, and `hooks/useLocations.ts` fetches every place for the Map page and the Scene panel's exit names. `stores/uiStore.ts` holds the open dialog and who the player is addressing. Design tokens, type, layout, and motion rules are described in [DESIGN.md](DESIGN.md).
 

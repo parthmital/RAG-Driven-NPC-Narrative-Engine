@@ -48,25 +48,25 @@ The repository also contains a full evaluation of the engine's two mechanisms, s
 
 ## Screenshots
 
-The interface is styled as a Persian palace at night, after Prince of Persia: lapis surfaces, sandstone trim, gold for the player, and turquoise for NPCs. The design system is in [DESIGN.md](DESIGN.md).
+The interface follows the look of classic cinematic adventure games such as Prince of Persia, Assassin's Creed Origins, and God of War: dark stone panels, aged-gold hairlines, and inscriptional capitals. Gold marks the player and turquoise marks NPCs. The design system is in [DESIGN.md](DESIGN.md).
 
 Title screen on a first visit. Continue and Load game appear once a save exists:
 
 ![Title screen](docs/screenshots/title-screen.png)
 
-Scene: the conversation, speaker selection, and the current room panel with exits and people:
+Scene: the current room, the conversation, and the people present, which choose who the player speaks to:
 
 ![Scene](docs/screenshots/scene.png)
 
-In-game menu with resume, save, load, and title screen:
+In-game menu with resume, save, load, title screen, and the keyboard shortcuts:
 
 ![Menu](docs/screenshots/menu.png)
 
-Map: every location, who is there, objects to take, and where each room leads:
+Map: a chart of every location and passage, with the chosen place beside it:
 
 ![Map](docs/screenshots/map.png)
 
-People: NPC mood, relationship, and trust in the player:
+People: each NPC with mood, relationship, and trust in the player:
 
 ![People](docs/screenshots/people.png)
 
@@ -225,7 +225,7 @@ Game application (versions from repository files):
 | React Router DOM        | `^7.18.8`                       | Frontend routing                | [`Frontend/src/App.tsx`](Frontend/src/App.tsx)                                                                           | Defines menu, game, world, NPC, journal, session, and 404 routes                                                              |
 | Framer Motion           | `^12.34.3`                      | UI animation                    | [`Frontend/src/components/ui/Modal.tsx`](Frontend/src/components/ui/Modal.tsx)                                           | Animates the menu dialog and the scene sheet, honouring reduced motion                                                        |
 | Lucide React            | `^0.462.0`                      | Icons                           | Frontend components                                                                                                      | One consistent icon set for navigation, actions, and states                                                                   |
-| Fontsource              | `^5.3.1`                        | Self-hosted fonts               | [`Frontend/src/main.tsx`](Frontend/src/main.tsx)                                                                         | Serves El Messiri, Literata, and Instrument Sans without a request to Google Fonts                                            |
+| Fontsource              | `^5.3.1`                        | Self-hosted fonts               | [`Frontend/src/main.tsx`](Frontend/src/main.tsx)                                                                         | Serves Cinzel, Alegreya, and Alegreya Sans without a request to Google Fonts                                                  |
 | Playwright and axe-core | `^1.66.1`, `^4.14.1`            | Browser and accessibility tests | [`Frontend/e2e`](Frontend/e2e)                                                                                           | Plays the built game in Chromium on desktop and phone sizes                                                                   |
 
 Evaluation notebook (versions from [`notebooks/outputs/metrics/run_manifest.json`](notebooks/outputs/metrics/run_manifest.json)):
@@ -672,10 +672,10 @@ Checks run for this revision of the README (22 December 2026, Windows 11, with L
 | Check            | Command                                                           | Result                                                            |
 | ---------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Backend tests    | `python -m unittest discover -s tests` in `Backend`               | Passed, `56` tests                                                |
-| Frontend tests   | `npm run test` in `Frontend`                                      | Passed, `12` tests in `4` files                                   |
-| Frontend build   | `npm run build` in `Frontend`                                     | Passed, `2028` modules transformed                                |
+| Frontend tests   | `npm run test` in `Frontend`                                      | Passed, `15` tests in `5` files                                   |
+| Frontend build   | `npm run build` in `Frontend`                                     | Passed, `2033` modules transformed                                |
 | Full pipeline    | `npm run check` at the root                                       | Passed, all `9` checks                                            |
-| Browser tests    | `npm run e2e` at the root                                         | Passed, `10` runs. `2` are skipped by design, one per screen size |
+| Browser tests    | `npm run e2e` at the root                                         | Passed, `16` runs. `2` are skipped by design, one per screen size |
 | Dependency audit | `npm audit` at the root and in `Frontend`, `pip-audit` on `.venv` | No known vulnerabilities                                          |
 
 `npm run check` from the repository root runs 9 steps: clone detection, backend format, backend tests, the notebook backend-bundle check, frontend format, typecheck, lint, tests, and build. GitHub Actions runs `npm run check` and then `npm run e2e` on every push to `main` and every pull request ([`.github/workflows/check.yml`](.github/workflows/check.yml)), and keeps the browser traces of a failed run.
@@ -684,18 +684,19 @@ Checks run for this revision of the README (22 December 2026, Windows 11, with L
 
 What the tests cover:
 
-| File                                                                                                                                                | Tests | Covers                                                                                                                                                           |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`Backend/tests/test_api.py`](Backend/tests/test_api.py)                                                                                            | 7     | HTTP and WebSocket API with stubbed ML and LLM                                                                                                                   |
-| [`Backend/tests/test_architecture.py`](Backend/tests/test_architecture.py)                                                                          | 2     | Import boundaries between backend layers and graph side effects                                                                                                  |
-| [`Backend/tests/test_llm_client.py`](Backend/tests/test_llm_client.py)                                                                              | 6     | Groq retry classification, error messages, and `extract_json`, including the rejection of non-object JSON                                                        |
-| [`Backend/tests/test_logging.py`](Backend/tests/test_logging.py)                                                                                    | 3     | Log formatters and request and session context                                                                                                                   |
-| [`Backend/tests/test_state_integrity.py`](Backend/tests/test_state_integrity.py)                                                                    | 24    | Validator invariants, crash recovery, context packing, dialogue repair, and secret gating                                                                        |
-| [`Backend/tests/test_security.py`](Backend/tests/test_security.py)                                                                                  | 14    | Origin, host, body, and field limits, save ids, the open-session cap, action targets, malformed socket messages, turn and state-change locking, and log escaping |
-| [`Frontend/src/services/httpClient.test.ts`](Frontend/src/services/httpClient.test.ts)                                                              | 4     | The frontend HTTP client                                                                                                                                         |
-| [`Frontend/src/stores/mappers.test.ts`](Frontend/src/stores/mappers.test.ts)                                                                        | 3     | Dialogue mapping from DTOs                                                                                                                                       |
-| [`Frontend/src/stores/gameStore.test.ts`](Frontend/src/stores/gameStore.test.ts) and [`websocket.test.ts`](Frontend/src/services/websocket.test.ts) | 5     | State kept apart between games, purse notes, and socket replacement and reconnection                                                                             |
-| [`Frontend/e2e/game.spec.ts`](Frontend/e2e/game.spec.ts)                                                                                            | 6     | A full game with talk, trade, travel, save, and load. Failed turns, retry actions, keyboard use, focus, axe rules, and horizontal overflow on every screen       |
+| File                                                                                                                                                | Tests | Covers                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`Backend/tests/test_api.py`](Backend/tests/test_api.py)                                                                                            | 7     | HTTP and WebSocket API with stubbed ML and LLM                                                                                                                                                                                    |
+| [`Backend/tests/test_architecture.py`](Backend/tests/test_architecture.py)                                                                          | 2     | Import boundaries between backend layers and graph side effects                                                                                                                                                                   |
+| [`Backend/tests/test_llm_client.py`](Backend/tests/test_llm_client.py)                                                                              | 6     | Groq retry classification, error messages, and `extract_json`, including the rejection of non-object JSON                                                                                                                         |
+| [`Backend/tests/test_logging.py`](Backend/tests/test_logging.py)                                                                                    | 3     | Log formatters and request and session context                                                                                                                                                                                    |
+| [`Backend/tests/test_state_integrity.py`](Backend/tests/test_state_integrity.py)                                                                    | 24    | Validator invariants, crash recovery, context packing, dialogue repair, and secret gating                                                                                                                                         |
+| [`Backend/tests/test_security.py`](Backend/tests/test_security.py)                                                                                  | 14    | Origin, host, body, and field limits, save ids, the open-session cap, action targets, malformed socket messages, turn and state-change locking, and log escaping                                                                  |
+| [`Frontend/src/services/httpClient.test.ts`](Frontend/src/services/httpClient.test.ts)                                                              | 4     | The frontend HTTP client                                                                                                                                                                                                          |
+| [`Frontend/src/stores/mappers.test.ts`](Frontend/src/stores/mappers.test.ts)                                                                        | 3     | Dialogue mapping from DTOs                                                                                                                                                                                                        |
+| [`Frontend/src/stores/gameStore.test.ts`](Frontend/src/stores/gameStore.test.ts) and [`websocket.test.ts`](Frontend/src/services/websocket.test.ts) | 5     | State kept apart between games, purse notes, and socket replacement and reconnection                                                                                                                                              |
+| [`Frontend/src/lib/mapLayout.test.ts`](Frontend/src/lib/mapLayout.test.ts)                                                                          | 3     | Placement of locations and passages on the map                                                                                                                                                                                    |
+| [`Frontend/e2e/game.spec.ts`](Frontend/e2e/game.spec.ts)                                                                                            | 9     | A full game with talk, trade, travel, save, and load. Failed turns, retry actions, keyboard use, focus, choosing who to address, where a new story opens, overlaps on the map, axe rules, and horizontal overflow on every screen |
 
 Test coverage percentage: `Not measured in the current repository.`
 
@@ -712,8 +713,8 @@ The root command delegates to the `Frontend` build script. Output from the run o
 | Asset                     | Size        | Gzip size   |
 | ------------------------- | ----------- | ----------- |
 | `dist/index.html`         | `1.02 kB`   | `0.46 kB`   |
-| `dist/assets/index-*.css` | `33.02 kB`  | `7.48 kB`   |
-| `dist/assets/index-*.js`  | `423.01 kB` | `134.24 kB` |
+| `dist/assets/index-*.css` | `34.51 kB`  | `7.07 kB`   |
+| `dist/assets/index-*.js`  | `424.21 kB` | `135.38 kB` |
 
 There is no separate backend build step; the backend runs directly through Python.
 

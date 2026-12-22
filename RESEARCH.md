@@ -1,7 +1,27 @@
 # Research Notes
 
-Purpose: dated evidence behind the paper's literature, venue, and dependency decisions. Read when: choosing or revisiting a library, reference, venue, or approach.
+Purpose: dated evidence behind the paper's literature, venue, dependency, and design decisions. Read when: choosing or revisiting a library, reference, venue, or approach.
 Last verified: 2026-12-22.
+
+## Frontend redesign (2026-12-22)
+
+**Brief.** Choose the look, typefaces, and reusable parts for a full redesign of the game interface, with no change to the API, the stack, or the keyboard and touch support. The owner asked for something classic, like Prince of Persia, Assassin's Creed Origins, or God of War.
+
+**Scope.** Two rounds of web searches on 22 December 2026, the npm registry, and the installed packages. Search summaries were read, not every linked page. No source gave a screen-by-screen breakdown of the three interfaces, so their palette and ornament are followed from general knowledge.
+
+**Findings.**
+
+- Assassin's Creed Origins dropped the mini-map for a lighter HUD, to keep attention on the setting.
+- Players on Steam found the menus of God of War (2018) easier to read than the busier ones of Ragnarok. That is anecdotal, but it supports restraint.
+- `corner-shape: bevel` belongs to a property that Caniuse lists in Chrome and Edge from version 139. Its tables disagree on Firefox. Other browsers fall back to `border-radius`.
+- Cinzel, Alegreya, and Alegreya Sans are on npm through Fontsource under the SIL Open Font License 1.1.
+- React dialogue packages (`react-dialogue-tree`, `react-npc-dialogue`) play scripted dialogue boxes. Neither description covers free text input with several addressees.
+
+**Decision.** Borrow the cinematic menu style: dark panels, gold hairlines, and few controls. Adopt the three Fontsource families. Keep the existing store, `ChoiceGroup`, and `Modal`. Build the map chart, because eight places in a tree need about 70 lines of layout, not a graph library.
+
+**Superseded.** A first version showed people as flasks in Persian niches. The owner found it not classic enough. A second version had a palace drawn in SVG behind every screen and corners bevelled with `corner-shape`. Both were removed for a plainer look that is the same on every device and browser.
+
+**Sources.** [Origins director on the removed mini-map](https://player.one/assassins-creed-origins-map-hallucinations-release-date-trailer-gameplay-leak-94858), [Steam discussion of the God of War menus](https://steamcommunity.com/app/2322010/discussions/0/4840896594186720944), [corner-shape, Caniuse](https://caniuse.com/mdn-css_properties_corner-shape_scoop), [react-dialogue-tree](https://www.skypack.dev/view/react-dialogue-tree), [react-npc-dialogue](https://github.com/willf668/react-npc-dialogue).
 
 ## Dependency upgrades and browser tests (2026-12-22)
 
