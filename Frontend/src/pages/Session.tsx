@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, FolderOpen, Loader2 } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
 import { errorMessage } from "@/stores/mappers";
 import { formatRelativeTime, splitPlaceName } from "@/lib/format";
@@ -12,10 +13,11 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 /** Saved games, newest first. Reachable from the title screen and the game menu. */
 export default function SessionPage() {
+	usePageTitle("Load game");
 	const navigate = useNavigate();
 	const loadGame = useGameStore((s) => s.loadGame);
 	const inGame = useGameStore((s) => Boolean(s.sessionId));
-	const { saves, isLoading, failed } = useSavedSessions();
+	const { saves, isLoading, failed, retry } = useSavedSessions();
 	const [loadingId, setLoadingId] = useState<string | null>(null);
 
 	const load = async (id: string) => {
@@ -55,9 +57,10 @@ export default function SessionPage() {
 					<EmptyState
 						icon={<FolderOpen aria-hidden />}
 						title="Saves unavailable"
+						action={<Button onClick={retry}>Try again</Button>}
 					>
 						The game server didn't return your saved games. Check that it is
-						running, then reopen this page.
+						running.
 					</EmptyState>
 				) : saves.length === 0 ? (
 					<EmptyState

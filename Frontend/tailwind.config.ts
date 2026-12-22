@@ -28,8 +28,8 @@ export default {
 			},
 			fontFamily: {
 				display: ['"El Messiri"', "Georgia", "serif"],
-				read: ["Literata", "Georgia", "serif"],
-				ui: ['"Instrument Sans"', "system-ui", "sans-serif"],
+				read: ['"Literata Variable"', "Georgia", "serif"],
+				ui: ['"Instrument Sans Variable"', "system-ui", "sans-serif"],
 			},
 			fontSize: {
 				caption: ["0.75rem", { lineHeight: "1rem" }],

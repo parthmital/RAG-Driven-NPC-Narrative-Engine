@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Unplug } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { PLAYER_AGE } from "@/config/constants";
 import { errorMessage } from "@/stores/mappers";
 import { Button } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Field, inputClass } from "@/components/ui/Field";
 import { Stepper } from "@/components/ui/Stepper";
 
@@ -29,9 +31,12 @@ function validate(
 }
 
 export default function NewGame() {
+	usePageTitle("New game");
 	const navigate = useNavigate();
 	const createSession = useGameStore((s) => s.createSession);
 	const metadata = useGameStore((s) => s.metadata);
+	const metadataFailed = useGameStore((s) => s.metadataFailed);
+	const fetchMetadata = useGameStore((s) => s.fetchMetadata);
 	const [name, setName] = useState("");
 	const [age, setAge] = useState("30");
 	const [gender, setGender] = useState("");
@@ -78,6 +83,25 @@ export default function NewGame() {
 			setIsCreating(false);
 		}
 	};
+
+	if (!metadata && metadataFailed) {
+		return (
+			<main className="flex h-dvh items-center justify-center bg-ground">
+				<EmptyState
+					icon={<Unplug aria-hidden />}
+					pageTitle
+					title="Character options didn't load"
+					action={
+						<Button variant="primary" onClick={() => void fetchMetadata()}>
+							Try again
+						</Button>
+					}
+				>
+					The game server didn't return them. Check that it is running.
+				</EmptyState>
+			</main>
+		);
+	}
 
 	if (!metadata) {
 		return (

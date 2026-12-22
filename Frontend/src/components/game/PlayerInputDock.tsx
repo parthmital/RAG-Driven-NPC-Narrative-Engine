@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SendHorizontal } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
-import { NARRATOR_ID } from "@/config/constants";
+import { MAX_ACTION_CHARS, NARRATOR_ID } from "@/config/constants";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
+import { IconButton } from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
 
 const HISTORY_LIMIT = 50;
@@ -112,6 +113,7 @@ export function PlayerInputDock() {
 						ref={textareaRef}
 						value={input}
 						rows={1}
+						maxLength={MAX_ACTION_CHARS}
 						onChange={(e) => {
 							setInput(e.target.value);
 							setHistoryIndex(-1);
@@ -127,15 +129,15 @@ export function PlayerInputDock() {
 							isCommand && "font-ui text-arcane",
 						)}
 					/>
-					<button
-						type="button"
-						aria-label="Send"
+					<IconButton
+						label="Send"
+						shortcut="Enter"
+						tooltipSide="top"
+						icon={<SendHorizontal aria-hidden className="size-5" />}
 						onClick={() => void send()}
 						disabled={!input.trim() || isProcessing}
-						className="inline-flex size-11 fine:size-9 shrink-0 items-center justify-center press rounded-md bg-gilt text-gilt-ink hover:bg-gilt/90 active:bg-gilt/80 disabled:bg-raised disabled:text-faint"
-					>
-						<SendHorizontal aria-hidden className="size-5" />
-					</button>
+						className="bg-gilt text-gilt-ink hover:bg-gilt/90 hover:text-gilt-ink active:bg-gilt/80 disabled:bg-raised disabled:text-faint disabled:opacity-100"
+					/>
 				</div>
 			</div>
 		</div>

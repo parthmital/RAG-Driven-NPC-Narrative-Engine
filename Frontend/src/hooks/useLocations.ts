@@ -16,6 +16,7 @@ export function useLocations() {
 	const [locations, setLocations] = useState<LocationInfo[]>(cached ?? []);
 	const [isLoading, setIsLoading] = useState(cached === null);
 	const [failed, setFailed] = useState(false);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		if (!sessionId) return;
@@ -35,7 +36,12 @@ export function useLocations() {
 		return () => {
 			cancelled = true;
 		};
-	}, [sessionId, currentLocation, turn, carried]);
+	}, [sessionId, currentLocation, turn, carried, attempt]);
 
-	return { locations, isLoading, failed };
+	const retry = () => {
+		setIsLoading(true);
+		setAttempt((n) => n + 1);
+	};
+
+	return { locations, isLoading, failed, retry };
 }

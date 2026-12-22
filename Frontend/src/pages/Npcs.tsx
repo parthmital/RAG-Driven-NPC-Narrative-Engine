@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { MessageCircle, Users } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { toTitleCase } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, SectionLabel } from "@/components/ui/EmptyState";
@@ -26,7 +27,7 @@ function PersonDetail({ npc }: { npc: NPC }) {
 	return (
 		<>
 			<header className="flex flex-col gap-3">
-				<h1 className="text-headline text-arcane">{npc.name}</h1>
+				<h2 className="text-headline text-arcane">{npc.name}</h2>
 				{npc.title && <p className="text-read text-muted">{npc.title}.</p>}
 				{isHere ? (
 					<Button
@@ -88,6 +89,7 @@ function PersonDetail({ npc }: { npc: NPC }) {
 }
 
 export default function NpcsPage() {
+	usePageTitle("People");
 	const npcs = useGameStore((s) => s.npcs);
 	const currentLocation = useGameStore((s) => s.currentLocation);
 	const people = Object.values(npcs);
@@ -97,7 +99,7 @@ export default function NpcsPage() {
 
 	if (people.length === 0) {
 		return (
-			<EmptyState icon={<Users aria-hidden />} title="No one met yet">
+			<EmptyState pageTitle icon={<Users aria-hidden />} title="No one met yet">
 				People you meet on your travels appear here with how they feel about
 				you.
 			</EmptyState>
@@ -106,6 +108,7 @@ export default function NpcsPage() {
 
 	return (
 		<MasterDetail
+			title="People"
 			listLabel="Everyone you've met"
 			detailKey={selected?.id}
 			detailOpen={detailOpen}

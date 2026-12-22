@@ -5,16 +5,20 @@ import { cn } from "@/lib/utils";
 export function EmptyState({
 	icon,
 	title,
+	pageTitle = false,
 	children,
 	action,
 	className,
 }: {
 	icon: ReactNode;
 	title: string;
+	/** The empty state is the whole page, so its title is the page heading. */
+	pageTitle?: boolean;
 	children?: ReactNode;
 	action?: ReactNode;
 	className?: string;
 }) {
+	const Title = pageTitle ? "h1" : "p";
 	return (
 		<div
 			className={cn(
@@ -23,7 +27,7 @@ export function EmptyState({
 			)}
 		>
 			<span className="text-faint [&>svg]:size-7">{icon}</span>
-			<p className="font-display text-title">{title}</p>
+			<Title className="font-display text-title font-normal">{title}</Title>
 			{children && <p className="max-w-sm text-body text-muted">{children}</p>}
 			{action && <div className="mt-2">{action}</div>}
 		</div>

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
 
-export interface Choice {
+interface Choice {
 	value: string;
 	label: string;
 	description?: string;
@@ -35,8 +35,8 @@ export function ChoiceGroup({
 	const selectedIndex = choices.findIndex((c) => c.value === value);
 	const focusIndex = selectedIndex === -1 ? 0 : selectedIndex;
 
-	const move = (from: number, step: number) => {
-		const next = (from + step + choices.length) % choices.length;
+	const moveTo = (index: number) => {
+		const next = (index + choices.length) % choices.length;
 		onChange(choices[next].value);
 		refs.current[next]?.focus();
 	};
@@ -44,10 +44,13 @@ export function ChoiceGroup({
 	const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
 		if (event.key === "ArrowRight" || event.key === "ArrowDown") {
 			event.preventDefault();
-			move(index, 1);
+			moveTo(index + 1);
 		} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
 			event.preventDefault();
-			move(index, -1);
+			moveTo(index - 1);
+		} else if (event.key === "Home" || event.key === "End") {
+			event.preventDefault();
+			moveTo(event.key === "Home" ? 0 : -1);
 		}
 	};
 

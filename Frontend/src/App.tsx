@@ -1,10 +1,8 @@
-import { useEffect } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
 import { BootGate } from "@/components/layout/BootGate";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { useGameStore } from "@/stores/gameStore";
 import MainMenu from "@/pages/MainMenu";
 import NewGame from "@/pages/NewGame";
 import ScenePage from "@/pages/Index";
@@ -15,12 +13,6 @@ import SessionPage from "@/pages/Session";
 import NotFound from "@/pages/NotFound";
 
 const App = () => {
-	const fetchMetadata = useGameStore((state) => state.fetchMetadata);
-
-	useEffect(() => {
-		fetchMetadata();
-	}, [fetchMetadata]);
-
 	return (
 		<MotionConfig reducedMotion="user">
 			<Toaster />

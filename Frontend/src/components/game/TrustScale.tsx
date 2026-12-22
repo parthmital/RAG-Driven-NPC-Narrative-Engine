@@ -35,7 +35,7 @@ export function TrustScale({
 				aria-valuemax={MAX}
 				aria-valuenow={trust}
 				aria-valuetext={`${trust > 0 ? "+" : ""}${trust}`}
-				className="relative block h-2 rounded-full bg-raised"
+				className="relative block h-2 rounded-full bg-line"
 			>
 				<span
 					className={cn(

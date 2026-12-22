@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { FolderOpen, Play, Plus } from "lucide-react";
+import { GAME_TITLE } from "@/config/constants";
 import { useGameStore } from "@/stores/gameStore";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
 import { ArchFrame } from "@/components/ui/ArchFrame";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +12,7 @@ import { formatRelativeTime, splitPlaceName } from "@/lib/format";
 import { errorMessage } from "@/stores/mappers";
 
 export default function MainMenu() {
+	usePageTitle();
 	const navigate = useNavigate();
 	const sessionId = useGameStore((s) => s.sessionId);
 	const playerName = useGameStore((s) => s.playerName);
@@ -66,7 +69,7 @@ export default function MainMenu() {
 				<div className="flex max-w-xl flex-col gap-7">
 					<div className="flex flex-col gap-4">
 						<h1 className="text-headline text-gilt sm:text-hero">
-							{metadata?.title ?? "The Obsidian Flask"}
+							{metadata?.title ?? GAME_TITLE}
 						</h1>
 						<p className="text-body text-muted sm:text-read">
 							{metadata?.description ??

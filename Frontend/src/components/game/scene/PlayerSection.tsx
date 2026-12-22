@@ -42,7 +42,7 @@ export function PlayerSection() {
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuenow={alignment}
-				className="relative h-2 rounded-full bg-raised"
+				className="relative h-2 rounded-full bg-line"
 			>
 				<span
 					className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-text transition-all duration-500"

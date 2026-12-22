@@ -39,27 +39,36 @@ export function Modal({
 		return () => previous?.focus();
 	}, [open]);
 
-	const handleKeyDown = (event: React.KeyboardEvent) => {
-		if (event.key === "Escape") {
-			event.preventDefault();
-			onClose();
-			return;
-		}
-		if (event.key !== "Tab" || !panelRef.current) return;
-		const items = [
-			...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-		];
-		if (items.length === 0) return;
-		const first = items[0];
-		const last = items[items.length - 1];
-		if (event.shiftKey && document.activeElement === first) {
-			event.preventDefault();
-			last.focus();
-		} else if (!event.shiftKey && document.activeElement === last) {
-			event.preventDefault();
-			first.focus();
-		}
-	};
+	// On the window, because an action in the dialog can remove the focused
+	// control, and keys then go to the page body.
+	useEffect(() => {
+		if (!open) return;
+		const handleKeyDown = (event: KeyboardEvent) => {
+			const panel = panelRef.current;
+			if (!panel || event.defaultPrevented) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				onClose();
+				return;
+			}
+			if (event.key !== "Tab") return;
+			const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
+			if (items.length === 0) return;
+			const first = items[0];
+			const last = items[items.length - 1];
+			const active = document.activeElement;
+			const isOutside = !panel.contains(active);
+			if (event.shiftKey && (active === first || isOutside)) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && (active === last || isOutside)) {
+				event.preventDefault();
+				first.focus();
+			}
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [open, onClose]);
 
 	const isSheet = placement === "right";
 
@@ -71,7 +80,6 @@ export function Modal({
 						"fixed inset-0 z-50 flex",
 						isSheet ? "justify-end" : "items-center justify-center p-4",
 					)}
-					onKeyDown={handleKeyDown}
 				>
 					<motion.div
 						aria-hidden

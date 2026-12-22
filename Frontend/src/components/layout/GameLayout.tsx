@@ -4,13 +4,14 @@ import { GameNavigation } from "@/components/layout/GameNavigation";
 import { PauseMenu } from "@/components/game/PauseMenu";
 import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { GAME_TITLE } from "@/config/constants";
 import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
 import { cn } from "@/lib/utils";
 
 function ConnectionStatus() {
 	const isConnected = useGameStore((s) => s.isConnected);
-	const label = isConnected ? "Live updates on" : "Live updates reconnecting";
+	const label = isConnected ? "Live updates on" : "Live updates off";
 	return (
 		<Tooltip label={label}>
 			<span
@@ -43,11 +44,22 @@ export function GameLayout() {
 
 	return (
 		<div className="flex h-dvh flex-col bg-ground">
+			<a
+				href="#main"
+				onClick={(event) => {
+					// Focus only: a hash in the address would add a history entry.
+					event.preventDefault();
+					document.getElementById("main")?.focus();
+				}}
+				className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-gilt focus-visible:px-4 focus-visible:py-2 focus-visible:text-label focus-visible:font-medium focus-visible:text-gilt-ink"
+			>
+				Skip to the game
+			</a>
 			<header className="girih flex h-14 shrink-0 items-center gap-4 border-b border-gilt/20 bg-surface px-2 fine:h-12 sm:px-4">
 				<div className="flex min-w-0 items-center gap-2 pl-2">
 					<img src="/favicon.png" alt="" className="size-7" />
 					<span className="hidden font-display text-title tracking-wide text-gilt lg:inline">
-						The Obsidian Flask
+						{GAME_TITLE}
 					</span>
 				</div>
 				<GameNavigation variant="top" />
@@ -60,13 +72,14 @@ export function GameLayout() {
 					<ConnectionStatus />
 					<IconButton
 						label="Menu"
+						shortcut="Escape"
 						icon={<Menu aria-hidden className="size-5" />}
 						onClick={() => openModal("pause")}
 						tooltipSide="left"
 					/>
 				</div>
 			</header>
-			<main className="min-h-0 flex-1">
+			<main id="main" tabIndex={-1} className="min-h-0 flex-1">
 				<div key={pathname} className="h-full animate-fade">
 					<Outlet />
 				</div>

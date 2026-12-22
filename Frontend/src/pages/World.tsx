@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Footprints, Hand, Loader2, MapPin } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
 import { useLocations } from "@/hooks/useLocations";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { splitPlaceName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -46,7 +47,7 @@ function PlaceDetail({
 		<>
 			<header className="flex flex-col gap-3">
 				{area && <p className="text-label text-faint">{area}</p>}
-				<h1 className="text-headline">{title}</h1>
+				<h2 className="text-headline">{title}</h2>
 				{isHere ? (
 					<p className="flex items-center gap-2 text-label text-gilt">
 						<MapPin aria-hidden className="size-4" /> You are here
@@ -136,9 +137,10 @@ function PlaceDetail({
 }
 
 export default function WorldPage() {
+	usePageTitle("Map");
 	const currentLocation = useGameStore((s) => s.currentLocation);
 	const connected = useGameStore((s) => s.connectedLocations);
-	const { locations, isLoading, failed } = useLocations();
+	const { locations, isLoading, failed, retry } = useLocations();
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [detailOpen, setDetailOpen] = useState(false);
 
@@ -160,15 +162,21 @@ export default function WorldPage() {
 	}
 	if (failed) {
 		return (
-			<EmptyState icon={<MapPin aria-hidden />} title="The map didn't load">
-				The game server didn't return the list of places. Return to the scene
-				and try again.
+			<EmptyState
+				icon={<MapPin aria-hidden />}
+				pageTitle
+				title="The map didn't load"
+				action={<Button onClick={retry}>Try again</Button>}
+			>
+				The game server didn't return the list of places. Check that it is
+				running.
 			</EmptyState>
 		);
 	}
 
 	return (
 		<MasterDetail
+			title="Map"
 			listLabel="All places"
 			detailKey={selected?.id}
 			detailOpen={detailOpen}

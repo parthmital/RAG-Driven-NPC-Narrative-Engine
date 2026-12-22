@@ -1,4 +1,5 @@
 import { BookOpen } from "lucide-react";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { useGameStore } from "@/stores/gameStore";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -8,6 +9,7 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
 });
 
 export default function JournalPage() {
+	usePageTitle("Journal");
 	const journalEntries = useGameStore((s) => s.journalEntries);
 	const entries = [...journalEntries].sort((a, b) => b.timestamp - a.timestamp);
 

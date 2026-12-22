@@ -143,7 +143,14 @@ export function DialoguePanel() {
 	}, [visible.length, isProcessing]);
 
 	return (
-		<div ref={scrollRef} className="scroll-area min-h-0 flex-1">
+		<div
+			ref={scrollRef}
+			role="region"
+			aria-label="Transcript"
+			// Focusable, so the arrow keys can scroll it.
+			tabIndex={0}
+			className="scroll-area min-h-0 flex-1 focus-visible:-outline-offset-2"
+		>
 			<ol
 				aria-label="Conversation"
 				className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6 sm:px-8"

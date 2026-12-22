@@ -1,17 +1,12 @@
 import { create } from "zustand";
-import type {
-	Clue,
-	DialogueMessage,
-	JournalEntry,
-	MessageType,
-	NPC,
-} from "@/types/game";
+import type { Clue, DialogueMessage, JournalEntry, NPC } from "@/types/game";
 import {
 	apiClient,
 	wsService,
 	type GameStateResponse,
 	type ActionResponse,
 	type NPCInfo,
+	type SessionInfo,
 	type WSOutMessage,
 	type GameMetadataResponse,
 } from "@/services/api";
@@ -26,7 +21,7 @@ import {
 	toJournal,
 	type InventoryItem,
 } from "@/stores/mappers";
-import { GAME_CONSTANTS, NARRATOR_ID } from "@/config/constants";
+import { GAME_CONSTANTS, WS_CONFIG } from "@/config/constants";
 import { toast } from "sonner";
 
 interface GameState {
@@ -37,6 +32,7 @@ interface GameState {
 
 	// App Metadata
 	metadata: GameMetadataResponse | null;
+	metadataFailed: boolean;
 	fetchMetadata: () => Promise<void>;
 
 	// Location
@@ -118,21 +114,46 @@ interface GameState {
 	dropObject: (objectId: string) => Promise<void>;
 }
 
-export const useGameStore = create<GameState>((set, get) => ({
-	// ... existing state ...
+/** Everything that belongs to one game, cleared before another one opens. */
+const NO_SESSION = {
 	sessionId: null,
 	playerName: null,
 	isConnected: false,
+	currentLocation: "",
+	currentLocationName: "",
+	currentLocationDescription: "",
+	connectedLocations: [],
+	objectsHere: [],
+	dialogueHistory: [],
+	activeNPC: null,
+	npcs: {},
+	journalEntries: [],
+	clues: [],
+	inventory: [],
+	currency: 100,
+	relationships: {},
+	turn: 0,
+	moralAlignment: GAME_CONSTANTS.INITIAL_MORAL_ALIGNMENT,
+} satisfies Partial<GameState>;
+
+/** State of an opened session, before its world has been fetched. */
+const openedSession = (session: SessionInfo) => ({
+	...NO_SESSION,
+	sessionId: session.session_id,
+	playerName: session.player_name,
+});
+
+export const useGameStore = create<GameState>((set, get) => ({
+	...NO_SESSION,
 
 	// App Metadata
 	metadata: null,
+	metadataFailed: false,
 	fetchMetadata: async () => {
+		set({ metadataFailed: false });
 		try {
 			const md = await apiClient.getMetadata();
 			set({ metadata: md });
-			if (md.title) {
-				document.title = md.title;
-			}
 			if (md.description) {
 				const metaDesc = document.querySelector('meta[name="description"]');
 				if (metaDesc) {
@@ -141,46 +162,16 @@ export const useGameStore = create<GameState>((set, get) => ({
 			}
 		} catch (error) {
 			console.error("[GameStore] Failed to fetch metadata:", error);
+			set({ metadataFailed: true });
 		}
 	},
 
-	// Location
-	currentLocation: "",
-	currentLocationName: "",
-	currentLocationDescription: "",
-	connectedLocations: [],
-	objectsHere: [],
-
-	// Dialogue
-	dialogueHistory: [],
 	addMessage: (msg) =>
 		set((s) => ({
 			dialogueHistory: [...s.dialogueHistory, msg],
 		})),
 
-	// NPCs
-	activeNPC: null,
-	npcs: {},
-
-	// Journal
-	journalEntries: [],
-
-	// Clues
-	clues: [],
-
-	// Processing
 	isProcessing: false,
-
-	// Inventory & Currency
-	inventory: [],
-	currency: 100,
-
-	// Relationships
-	relationships: {},
-
-	// Turn
-	turn: 0,
-	moralAlignment: GAME_CONSTANTS.INITIAL_MORAL_ALIGNMENT,
 
 	// ── Backend integration ─────────────────────────────────
 
@@ -189,23 +180,13 @@ export const useGameStore = create<GameState>((set, get) => ({
 			const session = await apiClient.createSession({
 				...metadata,
 			});
-			set({
-				sessionId: session.session_id,
-				playerName: session.player_name,
-				turn: session.turn,
-				activeNPC: null,
-				dialogueHistory: [],
-			});
+			set(openedSession(session));
 
 			// Fetch full state
 			await get().refreshState();
 
 			// Connect WebSocket
 			get().connectWebSocket();
-
-			// We no longer add hardcoded narration here.
-			// The backend should return the initial state/narration if turn=0.
-			// Or the user can type /look.
 		} catch (error) {
 			console.error("[GameStore] Failed to create session:", error);
 			throw error;
@@ -213,11 +194,18 @@ export const useGameStore = create<GameState>((set, get) => ({
 	},
 
 	refreshState: async () => {
-		const { sessionId } = get();
+		const {
+			sessionId,
+			currentLocation: knownLocation,
+			currency: oldCurrency,
+		} = get();
 		if (!sessionId) return;
 
 		try {
 			const state: GameStateResponse = await apiClient.getGameState(sessionId);
+			// Another game was opened while this one was loading.
+			if (get().sessionId !== sessionId) return;
+			let purseNote: string | null = null;
 
 			const updates: Partial<GameState> = {
 				turn: state.turn,
@@ -240,15 +228,14 @@ export const useGameStore = create<GameState>((set, get) => ({
 
 			// Player
 			if (state.player) {
-				const oldCurrency = get().currency;
 				const newCurrency = state.player.currency;
 
-				if (get().sessionId && oldCurrency !== newCurrency && get().turn > 0) {
+				// The first fetch of a session has nothing to compare with.
+				if (oldCurrency !== newCurrency && knownLocation) {
 					const diff = newCurrency - oldCurrency;
 					const sign = diff > 0 ? "+" : "";
-					const msg = `Purse ${sign}${diff} coins, now ${newCurrency}.`;
-					toast.info("Purse updated", { description: msg });
-					get().addMessage(systemMessage(msg, `currency-${Date.now()}`));
+					purseNote = `Purse ${sign}${diff} coins, now ${newCurrency}.`;
+					toast.info("Purse updated", { description: purseNote });
 				}
 
 				updates.inventory = toInventory(state.player.inventory);
@@ -263,8 +250,6 @@ export const useGameStore = create<GameState>((set, get) => ({
 					npcsRecord[npcInfo.id] = toFrontendNPC(npcInfo);
 				}
 				updates.npcs = npcsRecord;
-			} else {
-				// We don't clear NPCs when moving to a location with no NPCs
 			}
 
 			// Journal, clues, and dialogue always sync from backend
@@ -275,6 +260,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 			}
 
 			set(updates as GameState);
+			if (purseNote) {
+				get().addMessage(systemMessage(purseNote, `currency-${Date.now()}`));
+			}
 		} catch (error) {
 			console.error("[GameStore] Failed to refresh state:", error);
 		}
@@ -287,7 +275,6 @@ export const useGameStore = create<GameState>((set, get) => ({
 			return;
 		}
 
-		const isCommand = content.startsWith("/");
 		const playerMessageId = `player-${Date.now()}`;
 
 		// Add player message to history (slash commands are filtered in UI)
@@ -307,28 +294,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 				targetNpcId,
 			);
 
-			// Check if it's a command response
-			if (isCommand) {
-				if (result.error && content.startsWith("/move")) {
-					throw new Error(result.npc_dialogue);
-				}
-				const type = result.npc_id === NARRATOR_ID ? "narration" : "system";
-				get().addMessage({
-					id: (Date.now() + 1).toString(),
-					type: type as MessageType,
-					speaker: result.npc_name,
-					content: result.npc_dialogue,
-					timestamp: Date.now(),
-				});
-			} else {
-				toDialogueMessages(result).forEach(get().addMessage);
-
-				// Update turn
-				set({ turn: result.turn });
-
-				// Refresh full state (location, NPCs, journal, inventory may have changed)
-				await get().refreshState();
-			}
+			toDialogueMessages(result).forEach(get().addMessage);
+			// The turn may have changed the room, people, journal, and pack.
+			await get().refreshState();
 		} catch (error) {
 			console.error("[GameStore] Action error:", error);
 			set((s) => ({
@@ -336,15 +304,13 @@ export const useGameStore = create<GameState>((set, get) => ({
 					(m) => m.id !== playerMessageId,
 				),
 			}));
-			if (!content.startsWith("/move")) {
-				get().addMessage(
-					systemMessage(
-						`No reply (${errorMessage(error, "the game server did not respond")}). Your words are back in the message box.`,
-						`err-${Date.now()}`,
-						true,
-					),
-				);
-			}
+			get().addMessage(
+				systemMessage(
+					`No reply (${errorMessage(error, "the game server did not respond")}). Your words are back in the message box.`,
+					`err-${Date.now()}`,
+					true,
+				),
+			);
 			throw error;
 		} finally {
 			set({ isProcessing: false });
@@ -405,11 +371,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	loadGame: async (sessionId: string) => {
 		try {
 			const session = await apiClient.loadSession(sessionId);
-			set({
-				sessionId: session.session_id,
-				playerName: session.player_name,
-				turn: session.turn,
-			});
+			set(openedSession(session));
 			await get().refreshState();
 			get().connectWebSocket();
 		} catch (error) {
@@ -428,12 +390,12 @@ export const useGameStore = create<GameState>((set, get) => ({
 		wsService.on("connection", (msg: WSOutMessage) => {
 			const status = msg.payload.status as string;
 			set({ isConnected: status === "connected" });
-		});
-
-		// Real-time NPC responses from other tabs/clients
-		wsService.on("npc_response", (_msg: WSOutMessage) => {
-			// Responses are already handled in sendAction;
-			// this is for multi-client broadcasting only
+			if (msg.payload.code === WS_CONFIG.SESSION_NOT_FOUND) {
+				toast.error("This game is no longer open", {
+					description:
+						"The game server restarted or closed it. Load your latest save from the menu.",
+				});
+			}
 		});
 
 		// NPC switched (from another client)
@@ -448,16 +410,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
 	disconnect: () => {
 		wsService.disconnect();
-		set({
-			sessionId: null,
-			isConnected: false,
-			dialogueHistory: [],
-			activeNPC: null,
-			npcs: {},
-			objectsHere: [],
-			turn: 0,
-			currency: 100,
-		});
+		set(NO_SESSION);
 	},
 
 	pickupObject: async (objectId: string) => {

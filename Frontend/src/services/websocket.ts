@@ -1,20 +1,18 @@
 import { WS_CONFIG } from "@/config/constants";
 import type { WSOutMessage } from "@/contracts/api";
 
-export type WSCallback = (msg: WSOutMessage) => void;
+type WSCallback = (msg: WSOutMessage) => void;
 
 class WebSocketService {
 	private ws: WebSocket | null = null;
 	private listeners: Map<string, WSCallback[]> = new Map();
 	private reconnectAttempts = 0;
-	private maxReconnects = WS_CONFIG.RECONNECT_MAX_ATTEMPTS;
 	private sessionId: string | null = null;
 	private pingInterval: ReturnType<typeof setInterval> | null = null;
+	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
 	connect(sessionId: string, resetReconnects = true) {
-		if (this.ws && this.ws.readyState !== WebSocket.CLOSED) {
-			this.disconnect();
-		}
+		this.disconnect();
 
 		this.sessionId = sessionId;
 		if (resetReconnects) {
@@ -23,9 +21,10 @@ class WebSocketService {
 
 		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 		const host = window.location.host;
-		this.ws = new WebSocket(`${protocol}//${host}/ws/game/${sessionId}`);
+		const ws = new WebSocket(`${protocol}//${host}/ws/game/${sessionId}`);
+		this.ws = ws;
 
-		this.ws.onopen = () => {
+		ws.onopen = () => {
 			this.reconnectAttempts = 0;
 			this.emitLocal("connection", {
 				type: "connection",
@@ -38,7 +37,7 @@ class WebSocketService {
 			}, WS_CONFIG.HEARTBEAT_INTERVAL_MS);
 		};
 
-		this.ws.onmessage = (event) => {
+		ws.onmessage = (event) => {
 			try {
 				const msg: WSOutMessage = JSON.parse(event.data);
 				this.emitLocal(msg.type, msg);
@@ -52,19 +51,21 @@ class WebSocketService {
 			}
 		};
 
-		this.ws.onclose = (event) => {
+		ws.onclose = (event) => {
+			// A replaced socket closes late and must not touch its successor.
+			if (this.ws !== ws) return;
 			this.clearPing();
 			this.emitLocal("connection", {
 				type: "connection",
 				payload: { status: "disconnected", code: event.code },
 				timestamp: Date.now(),
 			});
-			if (event.code !== 1000 && event.code !== 4004) {
+			if (event.code !== 1000 && event.code !== WS_CONFIG.SESSION_NOT_FOUND) {
 				this.handleReconnect();
 			}
 		};
 
-		this.ws.onerror = () => {
+		ws.onerror = () => {
 			this.emitLocal("error", {
 				type: "error",
 				payload: { message: "WebSocket error" },
@@ -75,9 +76,11 @@ class WebSocketService {
 
 	disconnect() {
 		this.clearPing();
+		clearTimeout(this.reconnectTimer);
 		if (this.ws) {
-			this.ws.close(1000, "Client disconnect");
+			const ws = this.ws;
 			this.ws = null;
+			ws.close(1000, "Client disconnect");
 		}
 		this.sessionId = null;
 	}
@@ -122,13 +125,13 @@ class WebSocketService {
 	}
 
 	private handleReconnect() {
-		if (this.reconnectAttempts < this.maxReconnects && this.sessionId) {
+		if (this.sessionId) {
 			this.reconnectAttempts++;
 			const delay = Math.min(
 				WS_CONFIG.RECONNECT_BASE_DELAY_MS * Math.pow(2, this.reconnectAttempts),
 				WS_CONFIG.RECONNECT_MAX_DELAY_MS,
 			);
-			setTimeout(() => {
+			this.reconnectTimer = setTimeout(() => {
 				if (this.sessionId) this.connect(this.sessionId, false);
 			}, delay);
 		}

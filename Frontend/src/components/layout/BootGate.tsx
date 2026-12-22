@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { apiClient } from "@/services/api";
 import { ArchFrame } from "@/components/ui/ArchFrame";
+import { GAME_TITLE } from "@/config/constants";
+import { useGameStore } from "@/stores/gameStore";
 
 const POLL_MS = 1000;
 const SLOW_AFTER_S = 8;
@@ -11,14 +13,19 @@ const STUCK_AFTER_S = 90;
 export function BootGate({ children }: { children: ReactNode }) {
 	const [ready, setReady] = useState(false);
 	const [seconds, setSeconds] = useState(0);
+	const fetchMetadata = useGameStore((s) => s.fetchMetadata);
 
 	useEffect(() => {
 		let timer: ReturnType<typeof setTimeout>;
 		let stopped = false;
 		const startedAt = Date.now();
 		const poll = async () => {
-			if (await apiClient.pollReady()) return setReady(true);
+			const isReady = await apiClient.pollReady();
 			if (stopped) return;
+			if (isReady) {
+				void fetchMetadata();
+				return setReady(true);
+			}
 			setSeconds(Math.round((Date.now() - startedAt) / 1000));
 			timer = setTimeout(poll, POLL_MS);
 		};
@@ -27,7 +34,7 @@ export function BootGate({ children }: { children: ReactNode }) {
 			stopped = true;
 			clearTimeout(timer);
 		};
-	}, []);
+	}, [fetchMetadata]);
 
 	if (ready) return <>{children}</>;
 
@@ -37,7 +44,7 @@ export function BootGate({ children }: { children: ReactNode }) {
 				<img src="/favicon.png" alt="" className="w-full" />
 			</ArchFrame>
 			<div className="flex flex-col items-center gap-2" role="status">
-				<h1 className="text-headline text-gilt">The Obsidian Flask</h1>
+				<h1 className="text-headline text-gilt">{GAME_TITLE}</h1>
 				<p className="flex items-center gap-2 text-body text-muted">
 					<Loader2 aria-hidden className="size-4 animate-spin" />
 					Waking the storyteller
