@@ -20,10 +20,15 @@ const openScene = async (page: Page, isMobile: boolean) => {
 };
 
 async function expectAccessible(page: Page) {
-	// Fades lower the contrast that axe measures.
-	await page.waitForFunction(() =>
-		document.getAnimations().every((a) => a.playState !== "running"),
-	);
+	// Fades lower the contrast that axe measures, and one can start a frame or
+	// two after the click that causes it.
+	await page.evaluate(async () => {
+		for (let quietFrames = 0; quietFrames < 5; quietFrames++) {
+			await new Promise(requestAnimationFrame);
+			if (document.getAnimations().some((a) => a.playState === "running"))
+				quietFrames = -1;
+		}
+	});
 	const { violations } = await new AxeBuilder({ page }).analyze();
 	expect(
 		violations.map(
@@ -42,7 +47,8 @@ test("a player talks, trades, travels, saves, and loads", async ({
 		(msg) => msg.type() === "error" && problems.push(msg.text()),
 	);
 	page.on("pageerror", (error) => problems.push(error.message));
-	const name = `Ada ${test.info().project.name}`;
+	const { project, repeatEachIndex } = test.info();
+	const name = `Ada ${project.name} ${repeatEachIndex}`;
 	await startGame(page, name);
 
 	const conversation = page.getByRole("list", { name: "Conversation" });
@@ -116,7 +122,13 @@ test("every screen is accessible and fits its width", async ({
 	await startGame(page, "Cat");
 	await say(page, "Well met, friend");
 	await expect(page.getByText("You said: well met, friend")).toBeVisible();
+	const toast = page.getByText("Purse updated");
+	await expect(toast).toBeVisible();
 	await check();
+	// It fades out by itself, which could fall inside a later scan. A pointer
+	// resting on it would hold it open.
+	await page.mouse.move(0, 0);
+	await expect(toast).toHaveCount(0);
 	if (isMobile) {
 		await openScene(page, isMobile);
 		await check();
@@ -128,8 +140,10 @@ test("every screen is accessible and fits its width", async ({
 		await check();
 	}
 	await page.getByRole("button", { name: "Menu" }).click();
+	await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
 	await check();
 	await page.getByRole("button", { name: "Load game" }).click();
+	await expect(page.getByRole("heading", { name: "Load game" })).toBeVisible();
 	await expect(page.getByRole("listitem").first()).toBeVisible();
 	await check();
 	await page.goto("/nowhere");

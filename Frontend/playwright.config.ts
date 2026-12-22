@@ -35,7 +35,8 @@ export default defineConfig({
 			command: `"${PYTHON}" -u tests/e2e_server.py`,
 			cwd: path.join(ROOT, "Backend"),
 			url: "http://127.0.0.1:8000/health",
-			timeout: 60_000,
+			// A cold start reads PyTorch from disk, which has taken over a minute.
+			timeout: 180_000,
 		},
 		{
 			command: "npm run preview",
