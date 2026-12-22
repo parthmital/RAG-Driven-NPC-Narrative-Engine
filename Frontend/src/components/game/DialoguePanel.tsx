@@ -4,39 +4,22 @@ import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
 import { NARRATOR_ID } from "@/config/constants";
 import { cn } from "@/lib/utils";
+import { signed } from "@/lib/trust";
 import type { DialogueMessage } from "@/types/game";
-
-/** Grid shared by entries: speaker gutter, then the line itself. */
-const ROW =
-	"grid gap-x-5 gap-y-1 sm:grid-cols-[6.5rem_minmax(0,1fr)] animate-in";
-
-function Speaker({ name, tone }: { name?: string; tone: string }) {
-	return (
-		<span
-			className={cn(
-				"pt-1 font-ui text-label font-semibold sm:text-right",
-				tone,
-			)}
-		>
-			{name}
-		</span>
-	);
-}
 
 function TrustChange({ value }: { value: number }) {
 	const up = value > 0;
 	const Icon = up ? TrendingUp : TrendingDown;
 	return (
-		<span
+		<p
 			className={cn(
-				"mt-2 inline-flex items-center gap-1.5 text-label",
+				"mt-1.5 flex items-center gap-1.5 text-label font-bold",
 				up ? "text-arcane" : "text-ember",
 			)}
 		>
 			<Icon aria-hidden className="size-4" />
-			Trust {up ? "+" : ""}
-			{value}
-		</span>
+			Trust {signed(value)}
+		</p>
 	);
 }
 
@@ -45,50 +28,41 @@ function Entry({ msg }: { msg: DialogueMessage }) {
 		const isError = Boolean(msg.isError);
 		const Icon = isError ? AlertTriangle : Info;
 		return (
-			<li className={ROW}>
-				<span aria-hidden />
-				<p
-					className={cn(
-						"flex items-start gap-2 text-label",
-						isError ? "text-ember" : "text-muted",
-					)}
-				>
-					<Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-					{msg.content}
-				</p>
+			<li
+				className={cn(
+					"flex animate-fade items-start gap-2 text-label",
+					isError ? "text-ember" : "text-muted",
+				)}
+			>
+				<Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+				{msg.content}
 			</li>
 		);
 	}
 
 	if (msg.type === "narration") {
 		return (
-			<li className={ROW}>
-				<span aria-hidden />
-				<p className="whitespace-pre-line font-read text-read italic text-text/80">
-					{msg.content}
-				</p>
+			<li className="animate-fade whitespace-pre-line font-read text-read italic text-muted">
+				{msg.content}
 			</li>
 		);
 	}
 
 	const isPlayer = msg.type === "player";
 	return (
-		<li className={ROW}>
-			<Speaker
-				name={isPlayer ? "You" : msg.speaker}
-				tone={isPlayer ? "text-gilt" : "text-arcane"}
-			/>
-			<div>
-				<p
-					className={cn(
-						"whitespace-pre-line font-read text-read",
-						isPlayer ? "text-gilt/90" : "text-text",
-					)}
-				>
-					{msg.content}
-				</p>
-				{msg.trustChange ? <TrustChange value={msg.trustChange} /> : null}
-			</div>
+		<li className="animate-fade">
+			<p
+				className={cn(
+					"mb-1 font-display text-body font-semibold tracking-wide",
+					isPlayer ? "text-gilt" : "text-arcane",
+				)}
+			>
+				{isPlayer ? "You" : msg.speaker}
+			</p>
+			<p className="whitespace-pre-line font-read text-read text-text [overflow-wrap:anywhere]">
+				{msg.content}
+			</p>
+			{msg.trustChange ? <TrustChange value={msg.trustChange} /> : null}
 		</li>
 	);
 }
@@ -101,25 +75,22 @@ function Thinking() {
 			? "The narrator"
 			: (npcs[addresseeId]?.name ?? "Someone");
 	return (
-		<li className={ROW} aria-live="polite">
-			<span aria-hidden />
-			<p className="flex items-center gap-2 text-label text-muted">
-				<span aria-hidden className="flex gap-1">
-					{[0, 1, 2].map((i) => (
-						<span
-							key={i}
-							className="animate-thinking size-1.5 rounded-full bg-arcane"
-							style={{ animationDelay: `${i * 160}ms` }}
-						/>
-					))}
-				</span>
-				{name} is considering your words
-			</p>
+		<li className="flex items-center gap-3" aria-live="polite">
+			<span aria-hidden className="flex gap-1">
+				{[0, 1, 2].map((i) => (
+					<span
+						key={i}
+						className="animate-thinking size-1.5 rounded-full bg-arcane"
+						style={{ animationDelay: `${i * 160}ms` }}
+					/>
+				))}
+			</span>
+			<p className="text-label text-muted">{name} is considering your words</p>
 		</li>
 	);
 }
 
-/** The conversation, set like a play script. */
+/** The conversation, set like subtitles: a name, then the line. */
 export function DialoguePanel() {
 	const dialogueHistory = useGameStore((s) => s.dialogueHistory);
 	const isProcessing = useGameStore((s) => s.isProcessing);
@@ -131,16 +102,23 @@ export function DialoguePanel() {
 		(msg) => !(msg.type === "player" && msg.content.startsWith("/")),
 	);
 
-	// Scroll only this panel: jump on first render, glide for new lines.
+	const isOpening = !visible.some((msg) => msg.type === "player");
+
+	// Scroll only this panel. A new story opens at its first line and a story
+	// in progress at its last. New lines glide in.
 	useEffect(() => {
 		const el = scrollRef.current;
 		if (!el) return;
+		if (!hasScrolled.current && isOpening) {
+			hasScrolled.current = visible.length > 0;
+			return;
+		}
 		el.scrollTo({
 			top: el.scrollHeight,
 			behavior: hasScrolled.current ? "smooth" : "auto",
 		});
 		hasScrolled.current = true;
-	}, [visible.length, isProcessing]);
+	}, [visible.length, isProcessing, isOpening]);
 
 	return (
 		<div
@@ -153,7 +131,7 @@ export function DialoguePanel() {
 		>
 			<ol
 				aria-label="Conversation"
-				className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6 sm:px-8"
+				className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-10"
 			>
 				{visible.map((msg) => (
 					<Entry key={msg.id} msg={msg} />

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, Unplug } from "lucide-react";
+import { Loader2, Unplug } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PLAYER_AGE } from "@/config/constants";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Field, inputClass } from "@/components/ui/Field";
+import { SplitPage } from "@/components/layout/SplitPage";
 import { Stepper } from "@/components/ui/Stepper";
 
 type Errors = Partial<Record<"name" | "age" | "gender" | "occupation", string>>;
@@ -86,18 +87,18 @@ export default function NewGame() {
 
 	if (!metadata && metadataFailed) {
 		return (
-			<main className="flex h-dvh items-center justify-center bg-ground">
+			<main className="flex h-dvh items-center justify-center">
 				<EmptyState
 					icon={<Unplug aria-hidden />}
 					pageTitle
-					title="Character options didn't load"
+					title="Character options didn’t load"
 					action={
 						<Button variant="primary" onClick={() => void fetchMetadata()}>
 							Try again
 						</Button>
 					}
 				>
-					The game server didn't return them. Check that it is running.
+					The game server didn’t return them. Check that it is running.
 				</EmptyState>
 			</main>
 		);
@@ -121,97 +122,88 @@ export default function NewGame() {
 	);
 
 	return (
-		<main className="scroll-area h-dvh animate-fade bg-ground">
-			<form
-				noValidate
-				onSubmit={handleSubmit}
-				className="mx-auto flex max-w-2xl flex-col gap-10 px-5 py-8 sm:py-14"
+		<main className="h-dvh animate-fade">
+			<SplitPage
+				title="Who walks in?"
+				intro="The people of the tavern judge you by what they see. Your background shapes how they speak to you."
+				back={{ label: "Title screen", onClick: () => navigate("/") }}
+				className="h-full"
 			>
-				<div className="flex flex-col gap-4">
-					<Button
-						variant="ghost"
-						icon={<ArrowLeft aria-hidden className="size-4" />}
-						onClick={() => navigate("/")}
-						className="-ml-3 self-start"
-					>
-						Title screen
-					</Button>
-					<h1 className="text-headline">Who walks in?</h1>
-					<p className="text-body text-muted sm:text-read">
-						The people of the tavern judge you by what they see. Your background
-						shapes how they speak to you.
-					</p>
-				</div>
+				<form
+					noValidate
+					onSubmit={handleSubmit}
+					className="flex max-w-2xl flex-col gap-9"
+				>
+					<div className="grid gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
+						<Field id="name" label="Name" error={liveErrors.name}>
+							<input
+								id="name"
+								type="text"
+								autoComplete="off"
+								maxLength={40}
+								value={name}
+								onChange={(e) => setName(e.target.value)}
+								placeholder="Mara Voss"
+								disabled={isCreating}
+								aria-invalid={Boolean(liveErrors.name) || undefined}
+								aria-describedby={liveErrors.name ? "name-error" : undefined}
+								className={inputClass}
+							/>
+						</Field>
+						<Field id="age" label="Age" error={liveErrors.age}>
+							<Stepper
+								id="age"
+								value={age}
+								onChange={setAge}
+								min={PLAYER_AGE.MIN}
+								max={PLAYER_AGE.MAX}
+								unit="age"
+								invalid={Boolean(liveErrors.age)}
+								disabled={isCreating}
+							/>
+						</Field>
+					</div>
 
-				<div className="grid gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
-					<Field id="name" label="Name" error={liveErrors.name}>
-						<input
-							id="name"
-							type="text"
-							autoComplete="off"
-							maxLength={40}
-							value={name}
-							onChange={(e) => setName(e.target.value)}
-							placeholder="Mara Voss"
+					<Field label="Gender" error={liveErrors.gender}>
+						<ChoiceGroup
+							label="Gender"
+							choices={genders}
+							value={gender}
+							onChange={setGender}
+							invalid={Boolean(liveErrors.gender)}
 							disabled={isCreating}
-							aria-invalid={Boolean(liveErrors.name) || undefined}
-							aria-describedby={liveErrors.name ? "name-error" : undefined}
-							className={inputClass}
 						/>
 					</Field>
-					<Field id="age" label="Age" error={liveErrors.age}>
-						<Stepper
-							id="age"
-							value={age}
-							onChange={setAge}
-							min={PLAYER_AGE.MIN}
-							max={PLAYER_AGE.MAX}
-							unit="age"
-							invalid={Boolean(liveErrors.age)}
+
+					<Field label="Background" error={liveErrors.occupation}>
+						<ChoiceGroup
+							label="Background"
+							variant="cards"
+							choices={occupations}
+							value={occupation}
+							onChange={setOccupation}
+							invalid={Boolean(liveErrors.occupation)}
 							disabled={isCreating}
 						/>
 					</Field>
-				</div>
 
-				<Field label="Gender" error={liveErrors.gender}>
-					<ChoiceGroup
-						label="Gender"
-						choices={genders}
-						value={gender}
-						onChange={setGender}
-						invalid={Boolean(liveErrors.gender)}
-						disabled={isCreating}
-					/>
-				</Field>
-
-				<Field label="Background" error={liveErrors.occupation}>
-					<ChoiceGroup
-						label="Background"
-						variant="cards"
-						choices={occupations}
-						value={occupation}
-						onChange={setOccupation}
-						invalid={Boolean(liveErrors.occupation)}
-						disabled={isCreating}
-					/>
-				</Field>
-
-				<div className="flex flex-col gap-3 border-t pt-6">
-					{serverError && (
-						<p role="alert" className="text-label text-ember">
-							Couldn't start the game: {serverError}
-						</p>
-					)}
-					<Button
-						type="submit"
-						variant="primary"
-						loading={isCreating}
-						className="sm:self-end sm:px-8"
-					>
-						{isCreating ? "Opening the door…" : "Begin the story"}
-					</Button>
-				</div>
-			</form>
+					<div className="flex flex-col gap-3 pt-2">
+						{serverError && (
+							<p role="alert" className="text-body text-ember">
+								Couldn’t start the game: {serverError}
+							</p>
+						)}
+						<Button
+							type="submit"
+							variant="primary"
+							loading={isCreating}
+							className="min-h-12 sm:self-start sm:px-10"
+						>
+							{isCreating ? "Opening the door…" : "Begin the story"}
+						</Button>
+					</div>
+				</form>
+			</SplitPage>
 		</main>
 	);
 }

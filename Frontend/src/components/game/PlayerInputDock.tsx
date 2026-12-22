@@ -4,7 +4,10 @@ import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
 import { MAX_ACTION_CHARS, NARRATOR_ID } from "@/config/constants";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
-import { IconButton } from "@/components/ui/IconButton";
+import { Button } from "@/components/ui/Button";
+import { TrustBar } from "@/components/game/TrustScale";
+import { emotionOf } from "@/components/game/emotionStyles";
+import { signed } from "@/lib/trust";
 import { cn } from "@/lib/utils";
 
 const HISTORY_LIMIT = 50;
@@ -80,28 +83,33 @@ export function PlayerInputDock() {
 
 	const isCommand = input.startsWith("/");
 	const choices = [
-		{ value: NARRATOR_ID, label: "Narrator" },
-		...present.map((npc) => ({ value: npc.id, label: npc.name })),
+		{
+			value: NARRATOR_ID,
+			label: "Narrator",
+			description: "Tells the story",
+		},
+		...present.map((npc) => ({
+			value: npc.id,
+			label: npc.name,
+			description: `${emotionOf(npc.emotionalState).label}, trust ${signed(npc.trust)}`,
+			media: <TrustBar trust={npc.trust} />,
+		})),
 	];
 
 	return (
-		<div className="border-t bg-surface/80 px-4 pb-4 pt-3 sm:px-8">
-			<div className="mx-auto flex max-w-3xl flex-col gap-3">
-				<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-					<span aria-hidden className="text-label text-muted">
-						Speak to
-					</span>
-					<ChoiceGroup
-						label="Speak to"
-						choices={choices}
-						value={addresseeId}
-						onChange={setAddressee}
-						disabled={isProcessing}
-					/>
-				</div>
+		<div className="px-3 pb-3 sm:px-8 sm:pb-6">
+			<div className="mx-auto flex max-w-3xl flex-col">
+				<ChoiceGroup
+					label="Speak to"
+					variant="people"
+					choices={choices}
+					value={addresseeId}
+					onChange={setAddressee}
+					disabled={isProcessing}
+				/>
 				<div
 					className={cn(
-						"flex items-end gap-2 rounded-lg border bg-raised/50 p-1.5 pl-4 transition-colors focus-within:border-gilt",
+						"flex items-end gap-2 border border-faint/50 bg-surface p-2 pl-4 transition-colors focus-within:border-gilt",
 						isCommand && "focus-within:border-arcane",
 					)}
 				>
@@ -125,19 +133,20 @@ export function PlayerInputDock() {
 								: "Say or do something…"
 						}
 						className={cn(
-							"max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 font-read text-read text-text focus-visible:outline-none",
+							"max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2 font-read text-read text-text focus-visible:outline-none",
 							isCommand && "font-ui text-arcane",
 						)}
 					/>
-					<IconButton
-						label="Send"
-						shortcut="Enter"
-						tooltipSide="top"
-						icon={<SendHorizontal aria-hidden className="size-5" />}
+					<Button
+						variant="primary"
+						aria-keyshortcuts="Enter"
+						icon={<SendHorizontal aria-hidden className="size-4" />}
 						onClick={() => void send()}
 						disabled={!input.trim() || isProcessing}
-						className="bg-gilt text-gilt-ink hover:bg-gilt/90 hover:text-gilt-ink active:bg-gilt/80 disabled:bg-raised disabled:text-faint disabled:opacity-100"
-					/>
+						className=""
+					>
+						Send
+					</Button>
 				</div>
 			</div>
 		</div>

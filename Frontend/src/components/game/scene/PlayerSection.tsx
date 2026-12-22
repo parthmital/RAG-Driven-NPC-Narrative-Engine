@@ -24,15 +24,15 @@ export function PlayerSection() {
 			<SectionLabel id="player-heading">{playerName ?? "You"}</SectionLabel>
 			<dl className="grid grid-cols-2 gap-4">
 				<div>
-					<dt className="text-caption text-faint">Purse</dt>
-					<dd className="flex items-center gap-1.5 font-display text-title text-gilt">
+					<dt className="text-label text-faint">Purse</dt>
+					<dd className="flex items-center gap-1.5 font-ui text-title font-bold text-gilt">
 						<Coins aria-hidden className="size-4" />
-						<span className="lining-nums tabular-nums">{currency}</span>
+						<span className="tabular-nums">{currency}</span>
 						<span className="sr-only">coins</span>
 					</dd>
 				</div>
 				<div>
-					<dt className="text-caption text-faint">Standing</dt>
+					<dt className="text-label text-faint">Standing</dt>
 					<dd className={`font-display text-title ${color}`}>{label}</dd>
 				</div>
 			</dl>
@@ -42,10 +42,10 @@ export function PlayerSection() {
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuenow={alignment}
-				className="relative h-2 rounded-full bg-line"
+				className="relative h-px bg-faint"
 			>
 				<span
-					className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-text transition-all duration-500"
+					className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-gilt"
 					style={{ left: `${alignment}%` }}
 				/>
 			</div>

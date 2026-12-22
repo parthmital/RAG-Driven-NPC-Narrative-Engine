@@ -201,6 +201,65 @@ test("focus follows the map between list and detail", async ({
 	await expect(row).toBeFocused();
 });
 
+test("a new story opens at its first line", async ({ page }) => {
+	await startGame(page, "Fay");
+	const transcript = page.getByRole("region", { name: "Transcript" });
+	expect(await transcript.evaluate((el) => el.scrollTop)).toBe(0);
+	await say(page, "Hello");
+	await expect(page.getByText("You said: hello")).toBeInViewport();
+});
+
+test("choosing someone from People addresses them in the scene", async ({
+	page,
+}) => {
+	await startGame(page, "Gus");
+	await page.getByRole("link", { name: "People" }).click();
+	await page.getByRole("button", { name: /^Lira/ }).click();
+	await expect(
+		page.getByRole("meter", { name: "Lira’s trust in you" }),
+	).toHaveAttribute("aria-valuenow", "-5");
+	await page.getByRole("button", { name: "Speak to Lira" }).click();
+	await expect(page.getByRole("radio", { name: /^Lira/ })).toBeChecked();
+	await expect(page.getByLabel("Your words")).toHaveAttribute(
+		"placeholder",
+		"Say something to Lira…",
+	);
+});
+
+test("places on the map never overlap", async ({ page }) => {
+	await startGame(page, "Hal");
+	await page.getByRole("link", { name: "Map" }).click();
+	await expect(
+		page.getByRole("button", { name: /The Weeping Market/ }),
+	).toBeVisible();
+	for (const width of [320, 768, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 800 });
+		const boxes = await page
+			.getByRole("navigation", { name: "All places" })
+			.getByRole("button")
+			.evaluateAll((nodes) =>
+				nodes.map((node) => {
+					const { left, right, top, bottom } = node.getBoundingClientRect();
+					return { name: node.textContent, left, right, top, bottom };
+				}),
+			);
+		expect(boxes.length).toBeGreaterThan(1);
+		const overlaps = boxes.flatMap((a, i) =>
+			boxes
+				.slice(i + 1)
+				.filter(
+					(b) =>
+						a.left < b.right &&
+						b.left < a.right &&
+						a.top < b.bottom &&
+						b.top < a.bottom,
+				)
+				.map((b) => `${width}: ${a.name} / ${b.name}`),
+		);
+		expect(overlaps).toEqual([]);
+	}
+});
+
 test("a screen whose request failed offers a retry", async ({ page }) => {
 	await page.route("**/api/game/metadata", (route) => route.abort(), {
 		times: 1,

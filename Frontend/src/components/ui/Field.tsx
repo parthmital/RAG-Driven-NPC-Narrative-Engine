@@ -20,7 +20,10 @@ export function Field({
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-baseline justify-between gap-4">
-				<Label htmlFor={id} className="text-label font-medium text-text">
+				<Label
+					htmlFor={id}
+					className="font-display text-body font-semibold text-gilt"
+				>
 					{label}
 				</Label>
 				{hint && <span className="text-caption text-faint">{hint}</span>}
@@ -41,4 +44,4 @@ export function Field({
 }
 
 export const inputClass =
-	"min-h-11 fine:min-h-9 w-full rounded-md border bg-raised/40 px-3 text-body text-text transition-colors duration-150 hover:border-faint focus-visible:border-gilt focus-visible:outline-none aria-[invalid=true]:border-ember/70 disabled:opacity-50";
+	"min-h-11 w-full border border-faint/60 bg-ground px-3 font-read text-read text-text transition-colors duration-150 hover:border-muted focus-visible:border-gilt focus-visible:outline-none aria-[invalid=true]:border-ember/70 disabled:opacity-50";

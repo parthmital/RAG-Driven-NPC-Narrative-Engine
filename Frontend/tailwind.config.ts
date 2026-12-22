@@ -1,9 +1,9 @@
 import type { Config } from "tailwindcss";
 
 // Palette roles (values live in src/index.css):
-//   lapis night surfaces, sandstone lines, sand text, gilt = the player and
-//   primary actions, arcane (turquoise tile) = NPC voices and trust,
-//   ember (pomegranate) = danger, distrust, and errors.
+//   dark stone surfaces, sandstone text, gilt (aged gold) = the player and
+//   primary actions, arcane (turquoise tile) = the people you meet and their
+//   trust, ember (crimson) = danger, distrust, and errors.
 const token = (name: string) => `hsl(var(--${name}) / <alpha-value>)`;
 
 export default {
@@ -12,8 +12,6 @@ export default {
 	future: { hoverOnlyWhenSupported: true },
 	theme: {
 		extend: {
-			// Mouse and trackpad: compact controls. Touch keeps 44px targets.
-			screens: { fine: { raw: "(pointer: fine)" } },
 			colors: {
 				ground: token("ground"),
 				surface: token("surface"),
@@ -27,21 +25,20 @@ export default {
 				ember: token("ember"),
 			},
 			fontFamily: {
-				display: ['"El Messiri"', "Georgia", "serif"],
-				read: ['"Literata Variable"', "Georgia", "serif"],
-				ui: ['"Instrument Sans Variable"', "system-ui", "sans-serif"],
+				display: ['"Cinzel Variable"', "Georgia", "serif"],
+				read: ['"Alegreya Variable"', "Georgia", "serif"],
+				ui: ['"Alegreya Sans"', "system-ui", "sans-serif"],
 			},
+			// Alegreya has a small x-height, so each step is a size up from usual.
 			fontSize: {
-				caption: ["0.75rem", { lineHeight: "1rem" }],
-				label: ["0.8125rem", { lineHeight: "1.125rem" }],
-				body: ["0.875rem", { lineHeight: "1.375rem" }],
-				read: ["1rem", { lineHeight: "1.625rem" }],
-				title: ["1.25rem", { lineHeight: "1.625rem" }],
+				caption: ["0.875rem", { lineHeight: "1.125rem" }],
+				label: ["0.9375rem", { lineHeight: "1.25rem" }],
+				body: ["1rem", { lineHeight: "1.5rem" }],
+				read: ["1.125rem", { lineHeight: "1.75rem" }],
+				title: ["1.125rem", { lineHeight: "1.5rem" }],
 				headline: ["1.75rem", { lineHeight: "2.125rem" }],
-				hero: ["2.75rem", { lineHeight: "1.1" }],
-			},
-			maxWidth: {
-				read: "68ch",
+				hero: ["2.5rem", { lineHeight: "1.1" }],
+				colossal: ["4rem", { lineHeight: "1.05" }],
 			},
 			transitionTimingFunction: {
 				out: "cubic-bezier(0.22, 1, 0.36, 1)",

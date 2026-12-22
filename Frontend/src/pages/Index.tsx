@@ -1,4 +1,4 @@
-import { PanelRight } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { DialoguePanel } from "@/components/game/DialoguePanel";
 import { PlayerInputDock } from "@/components/game/PlayerInputDock";
 import { ScenePanel } from "@/components/game/scene/ScenePanel";
@@ -9,7 +9,7 @@ import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
 import { splitPlaceName } from "@/lib/format";
 
-/** Conversation with the room beside it; the room moves to a sheet below xl. */
+/** The room beside the conversation. The room moves to a sheet below xl. */
 export default function ScenePage() {
 	usePageTitle("Scene");
 	const locationName = useGameStore((s) => s.currentLocationName);
@@ -20,14 +20,20 @@ export default function ScenePage() {
 	return (
 		<div className="flex h-full min-h-0">
 			<h1 className="sr-only">Scene</h1>
+			<aside
+				aria-label="Scene"
+				className="hidden w-[22rem] shrink-0 scroll-area border-r bg-surface xl:block"
+			>
+				<ScenePanel />
+			</aside>
 			<div className="flex min-w-0 flex-1 flex-col">
-				<div className="flex items-center justify-between gap-3 border-b px-4 py-1.5 xl:hidden">
+				<div className="flex items-center justify-between gap-3 border-b py-1 pl-4 pr-1 sm:pl-8 xl:hidden">
 					<p className="truncate font-display text-title">
 						{splitPlaceName(locationName).place}
 					</p>
 					<Button
 						variant="ghost"
-						icon={<PanelRight aria-hidden className="size-4" />}
+						icon={<PanelLeft aria-hidden className="size-4" />}
 						onClick={() => openModal("scene")}
 					>
 						Scene
@@ -36,17 +42,11 @@ export default function ScenePage() {
 				<DialoguePanel />
 				<PlayerInputDock />
 			</div>
-			<aside
-				aria-label="Scene"
-				className="hidden w-[340px] shrink-0 scroll-area border-l bg-surface xl:block"
-			>
-				<ScenePanel />
-			</aside>
 			<Modal
 				open={activeModal === "scene"}
 				onClose={closeModal}
 				title="Scene"
-				placement="right"
+				placement="left"
 			>
 				<ScenePanel />
 			</Modal>

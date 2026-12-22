@@ -6,6 +6,8 @@ const SIDES = {
 	top: "bottom-full left-1/2 pb-2 -translate-x-1/2",
 	bottom: "top-full left-1/2 pt-2 -translate-x-1/2",
 	left: "right-full top-1/2 pr-2 -translate-y-1/2",
+	// For the navigation: above the bar on phones, below the header otherwise.
+	nav: "bottom-full right-0 pb-2 md:bottom-auto md:top-full md:pb-0 md:pt-2",
 };
 
 const HOVER_DELAY_MS = 300;
@@ -66,10 +68,10 @@ export function Tooltip({
 					aria-hidden
 					className={cn("absolute z-50 animate-fade", SIDES[side])}
 				>
-					<span className="flex items-center gap-2 whitespace-nowrap rounded-md border bg-raised px-2 py-1 text-caption text-text shadow-lg shadow-black/40">
+					<span className="flex items-center gap-2 whitespace-nowrap border border-faint/60 bg-raised px-2.5 py-1 text-caption text-text">
 						{label}
 						{shortcut && (
-							<kbd className="rounded border border-faint/60 px-1 font-ui text-muted">
+							<kbd className="border border-faint/60 px-1 font-ui text-muted">
 								{shortcut}
 							</kbd>
 						)}

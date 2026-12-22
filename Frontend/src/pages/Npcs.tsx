@@ -5,10 +5,12 @@ import { useGameStore } from "@/stores/gameStore";
 import { useUIStore } from "@/stores/uiStore";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { toTitleCase } from "@/lib/format";
+import { signed } from "@/lib/trust";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, SectionLabel } from "@/components/ui/EmptyState";
-import { ListRow, MasterDetail } from "@/components/layout/MasterDetail";
-import { TrustScale } from "@/components/game/TrustScale";
+import { MasterDetail } from "@/components/layout/MasterDetail";
+import { TrustBar, TrustScale } from "@/components/game/TrustScale";
+import { cn } from "@/lib/utils";
 import { emotionOf } from "@/components/game/emotionStyles";
 import type { NPC } from "@/types/game";
 
@@ -28,7 +30,9 @@ function PersonDetail({ npc }: { npc: NPC }) {
 		<>
 			<header className="flex flex-col gap-3">
 				<h2 className="text-headline text-arcane">{npc.name}</h2>
-				{npc.title && <p className="text-read text-muted">{npc.title}.</p>}
+				{npc.title && (
+					<p className="font-read text-read text-muted">{npc.title}.</p>
+				)}
 				{isHere ? (
 					<Button
 						variant="primary"
@@ -39,49 +43,41 @@ function PersonDetail({ npc }: { npc: NPC }) {
 						Speak to {npc.name}
 					</Button>
 				) : (
-					<p className="text-label text-muted">
+					<p className="text-body text-muted">
 						Last seen at {toTitleCase(npc.locationId ?? "an unknown place")}. Go
 						there to speak with them.
 					</p>
 				)}
 			</header>
 
-			<dl className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+			<div className="flex flex-col gap-4">
+				<SectionLabel>Trust in you: {signed(npc.trust)}</SectionLabel>
+				<TrustScale
+					name={npc.name}
+					trust={npc.trust}
+					thresholds={npc.trustThresholds}
+				/>
+			</div>
+
+			<dl className="grid grid-cols-2 gap-6 border-y py-4">
 				<div>
-					<dt className="text-caption text-faint">Mood</dt>
+					<dt className="text-label text-faint">Mood</dt>
 					<dd className={`font-display text-title ${emotion.color}`}>
 						{emotion.label}
 					</dd>
 				</div>
 				<div>
-					<dt className="text-caption text-faint">Relationship</dt>
-					<dd className="font-display text-title capitalize">
-						{npc.relationshipTier}
-					</dd>
-				</div>
-				<div>
-					<dt className="text-caption text-faint">Trust</dt>
-					<dd className="font-display text-title lining-nums tabular-nums">
-						{npc.trust > 0 ? "+" : ""}
-						{npc.trust}
+					<dt className="text-label text-faint">Relationship</dt>
+					<dd className="font-display text-title">
+						{toTitleCase(npc.relationshipTier)}
 					</dd>
 				</div>
 			</dl>
 
-			<div className="flex flex-col gap-4">
-				<SectionLabel>Trust in you</SectionLabel>
-				<TrustScale
-					name={npc.name}
-					trust={npc.trust}
-					thresholds={npc.trustThresholds}
-					showLabels
-				/>
-			</div>
-
 			{npc.description && (
-				<div className="flex flex-col gap-3">
+				<div className="flex flex-col gap-2">
 					<SectionLabel>What you know</SectionLabel>
-					<p className="font-read text-read text-text/85">{npc.description}</p>
+					<p className="font-read text-read text-muted">{npc.description}</p>
 				</div>
 			)}
 		</>
@@ -109,49 +105,56 @@ export default function NpcsPage() {
 	return (
 		<MasterDetail
 			title="People"
-			listLabel="Everyone you've met"
-			detailKey={selected?.id}
+			intro="Those you have met, and how far they trust you."
+			pickerLabel="Everyone you’ve met"
+			detailKey={selected.id}
 			detailOpen={detailOpen}
 			onBack={() => setDetailOpen(false)}
-			list={
-				<ul>
+			picker={
+				<ul className="grid max-w-5xl gap-3 px-5 py-8 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] sm:px-10">
 					{people.map((npc) => {
 						const emotion = emotionOf(npc.emotionalState);
+						const isSelected = selected.id === npc.id;
 						return (
-							<ListRow
-								key={npc.id}
-								selected={selected?.id === npc.id}
-								onSelect={() => {
-									setSelectedId(npc.id);
-									setDetailOpen(true);
-								}}
-							>
-								<span className="flex items-baseline justify-between gap-3">
-									<span className="font-display text-title text-arcane">
-										{npc.name}
+							<li key={npc.id}>
+								<button
+									type="button"
+									aria-current={isSelected || undefined}
+									onClick={() => {
+										setSelectedId(npc.id);
+										setDetailOpen(true);
+									}}
+									className={cn(
+										"flex w-full flex-col gap-4 border p-5 text-left transition-colors duration-150",
+										isSelected
+											? "border-gilt bg-raised/90"
+											: "bg-surface hover:border-faint hover:bg-raised/80",
+									)}
+								>
+									<span className="flex flex-col gap-1">
+										<span className="font-display text-title font-semibold text-arcane">
+											{npc.name}
+										</span>
+										<span className="flex justify-between gap-3 text-label text-muted">
+											<span className={emotion.color}>
+												{emotion.label}, trust {signed(npc.trust)}
+											</span>
+											{npc.locationId === currentLocation
+												? "Here with you"
+												: toTitleCase(npc.locationId ?? "")}
+										</span>
 									</span>
-									<span className={`text-label ${emotion.color}`}>
-										{emotion.label}
-									</span>
-								</span>
-								<span className="text-label text-muted">
-									{npc.locationId === currentLocation
-										? "Here with you"
-										: toTitleCase(npc.locationId ?? "")}
-								</span>
-								<span className="mt-2 block">
-									<TrustScale
-										name={npc.name}
+									<TrustBar
 										trust={npc.trust}
 										thresholds={npc.trustThresholds}
 									/>
-								</span>
-							</ListRow>
+								</button>
+							</li>
 						);
 					})}
 				</ul>
 			}
-			detail={selected && <PersonDetail npc={selected} />}
+			detail={<PersonDetail npc={selected} />}
 		/>
 	);
 }

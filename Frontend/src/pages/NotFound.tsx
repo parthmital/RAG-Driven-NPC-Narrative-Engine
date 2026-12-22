@@ -8,7 +8,7 @@ export default function NotFound() {
 	usePageTitle("Page not found");
 	const navigate = useNavigate();
 	return (
-		<main className="flex h-dvh animate-fade items-center justify-center bg-ground">
+		<main className="flex h-dvh animate-fade items-center justify-center">
 			<EmptyState
 				icon={<Compass aria-hidden />}
 				pageTitle

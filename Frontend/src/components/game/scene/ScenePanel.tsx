@@ -1,6 +1,5 @@
 import { useGameStore } from "@/stores/gameStore";
 import { PlaceSection } from "@/components/game/scene/PlaceSection";
-import { PeopleSection } from "@/components/game/scene/PeopleSection";
 import { ObjectsSection } from "@/components/game/scene/ObjectsSection";
 import { PlayerSection } from "@/components/game/scene/PlayerSection";
 
@@ -9,11 +8,13 @@ export function ScenePanel() {
 	// A new room fades in rather than swapping in place.
 	const location = useGameStore((s) => s.currentLocation);
 	return (
-		<div key={location} className="flex animate-fade flex-col gap-6 p-4">
+		<div
+			key={location}
+			className="flex animate-fade flex-col gap-8 px-6 pb-8 pt-7"
+		>
 			<PlaceSection />
-			<PeopleSection />
 			<ObjectsSection />
-			<div className="border-t pt-6">
+			<div className="border-t pt-7">
 				<PlayerSection />
 			</div>
 		</div>

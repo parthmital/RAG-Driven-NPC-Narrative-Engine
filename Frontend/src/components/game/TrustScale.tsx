@@ -1,3 +1,4 @@
+import { signed } from "@/lib/trust";
 import { cn } from "@/lib/utils";
 import type { TrustThreshold } from "@/types/game";
 
@@ -6,84 +7,90 @@ const MAX = 100;
 const toPercent = (value: number) =>
 	((Math.min(MAX, Math.max(MIN, value)) - MIN) / (MAX - MIN)) * 100;
 
-/**
- * Trust as a scale that grows out from neutral: turquoise towards trust,
- * ember towards distrust, with relationship thresholds notched in.
- */
+/** Trust growing out from neutral: lapis towards trust, crimson towards distrust. */
+export function TrustBar({
+	trust,
+	thresholds = [],
+	className,
+}: {
+	trust: number;
+	thresholds?: TrustThreshold[];
+	className?: string;
+}) {
+	const position = toPercent(trust);
+	return (
+		<span
+			aria-hidden
+			className={cn("relative block h-1 w-full bg-line", className)}
+		>
+			<span
+				className={cn(
+					"absolute inset-y-0 w-full transition-transform duration-500 ease-out",
+					trust >= 0
+						? "left-1/2 origin-left bg-arcane"
+						: "right-1/2 origin-right bg-ember",
+				)}
+				style={{ transform: `scaleX(${Math.abs(position - 50) / 100})` }}
+			/>
+			{thresholds.map((t) => (
+				<span
+					key={t.value}
+					className={cn(
+						"absolute -inset-y-1 w-px",
+						t.unlocked ? "bg-gilt" : "bg-faint/60",
+					)}
+					style={{ left: `${toPercent(t.value)}%` }}
+				/>
+			))}
+			<span className="absolute -inset-y-1 left-1/2 w-px bg-faint" />
+			<span
+				className={cn(
+					"absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-2 border-ground transition-[left] duration-500 ease-out",
+					trust >= 0 ? "bg-arcane" : "bg-ember",
+				)}
+				style={{ left: `${position}%` }}
+			/>
+		</span>
+	);
+}
+
+/** The full scale, with each relationship step named. */
 export function TrustScale({
 	name,
 	trust,
-	thresholds = [],
-	showLabels = false,
+	thresholds,
 }: {
 	name: string;
 	trust: number;
-	thresholds?: TrustThreshold[];
-	showLabels?: boolean;
+	thresholds: TrustThreshold[];
 }) {
-	const position = toPercent(trust);
-	const positive = trust >= 0;
-
-	// The compact scale sits inside list-row buttons, so it must be phrasing content.
-	const Root = showLabels ? "div" : "span";
 	return (
-		<Root className="block">
-			<span
+		<div>
+			<div
 				role="meter"
-				aria-label={`${name}'s trust in you`}
+				aria-label={`${name}’s trust in you`}
 				aria-valuemin={MIN}
 				aria-valuemax={MAX}
 				aria-valuenow={trust}
-				aria-valuetext={`${trust > 0 ? "+" : ""}${trust}`}
-				className="relative block h-2 rounded-full bg-line"
+				aria-valuetext={signed(trust)}
 			>
-				<span
-					className={cn(
-						"absolute inset-y-0 rounded-full transition-all duration-500 ease-out",
-						positive ? "bg-arcane" : "bg-ember",
-					)}
-					style={
-						positive
-							? { left: "50%", width: `${position - 50}%` }
-							: { left: `${position}%`, width: `${50 - position}%` }
-					}
-				/>
-				<span
-					aria-hidden
-					className="absolute -top-1 left-1/2 h-4 w-px -translate-x-1/2 bg-faint"
-				/>
+				<TrustBar trust={trust} thresholds={thresholds} className="h-1.5" />
+			</div>
+			<ul className="relative mt-4 h-10 text-label">
 				{thresholds.map((t) => (
-					<span
+					<li
 						key={t.value}
-						aria-hidden
 						className={cn(
-							"absolute top-0 h-2 w-0.5 -translate-x-1/2",
-							t.unlocked ? "bg-gilt" : "bg-ground",
+							"absolute -translate-x-1/2 text-center",
+							t.unlocked ? "text-gilt" : "text-faint",
 						)}
 						style={{ left: `${toPercent(t.value)}%` }}
-					/>
+					>
+						<span className="block">{t.label}</span>
+						<span className="block tabular-nums">{signed(t.value)}</span>
+					</li>
 				))}
-			</span>
-			{showLabels && thresholds.length > 0 && (
-				<ul className="relative mt-2 h-10 text-caption">
-					{thresholds.map((t) => (
-						<li
-							key={t.value}
-							className={cn(
-								"absolute -translate-x-1/2 whitespace-nowrap text-center",
-								t.unlocked ? "text-gilt" : "text-faint",
-							)}
-							style={{ left: `${toPercent(t.value)}%` }}
-						>
-							<span className="block">{t.label}</span>
-							<span className="block tabular-nums">
-								{t.value > 0 ? "+" : ""}
-								{t.value}
-							</span>
-						</li>
-					))}
-				</ul>
-			)}
-		</Root>
+			</ul>
+		</div>
 	);
 }

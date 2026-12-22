@@ -7,7 +7,8 @@ import { splitPlaceName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, SectionLabel } from "@/components/ui/EmptyState";
-import { ListRow, MasterDetail } from "@/components/layout/MasterDetail";
+import { MasterDetail } from "@/components/layout/MasterDetail";
+import { MapChart } from "@/components/game/MapChart";
 import { ItemList } from "@/components/game/scene/ItemList";
 import { emotionOf } from "@/components/game/emotionStyles";
 import type { LocationInfo } from "@/services/api";
@@ -46,10 +47,10 @@ function PlaceDetail({
 	return (
 		<>
 			<header className="flex flex-col gap-3">
-				{area && <p className="text-label text-faint">{area}</p>}
+				{area && <p className="text-body text-faint">{area}</p>}
 				<h2 className="text-headline">{title}</h2>
 				{isHere ? (
-					<p className="flex items-center gap-2 text-label text-gilt">
+					<p className="flex items-center gap-2 text-body text-gilt">
 						<MapPin aria-hidden className="size-4" /> You are here
 					</p>
 				) : isAdjacent ? (
@@ -64,23 +65,23 @@ function PlaceDetail({
 						Travel here
 					</Button>
 				) : (
-					<p className="text-label text-muted">
+					<p className="text-body text-muted">
 						Not reachable from where you stand. Travel through a neighbouring
 						place.
 					</p>
 				)}
 			</header>
 
-			<p className="font-read text-read text-text/85">{place.description}</p>
+			<p className="font-read text-read text-muted">{place.description}</p>
 
 			<div className="flex flex-col gap-3">
 				<SectionLabel count={place.npcs_present.length}>People</SectionLabel>
 				{place.npcs_present.length === 0 ? (
 					<p className="text-body text-muted">No one of note.</p>
 				) : (
-					<ul className="flex flex-col gap-1">
+					<ul className="flex flex-col gap-3">
 						{place.npcs_present.map((npc) => (
-							<li key={npc.id} className="flex items-baseline gap-2">
+							<li key={npc.id} className="flex items-baseline gap-3">
 								<span className="font-display text-title text-arcane">
 									{npc.name}
 								</span>
@@ -113,7 +114,7 @@ function PlaceDetail({
 						<ul className="flex flex-col gap-3">
 							{place.objects_here.map((obj) => (
 								<li key={obj.id}>
-									<p className="text-body font-medium">{obj.name}</p>
+									<p className="text-body font-bold">{obj.name}</p>
 									<p className="text-label text-muted">{obj.description}</p>
 								</li>
 							))}
@@ -165,10 +166,10 @@ export default function WorldPage() {
 			<EmptyState
 				icon={<MapPin aria-hidden />}
 				pageTitle
-				title="The map didn't load"
+				title="The map didn’t load"
 				action={<Button onClick={retry}>Try again</Button>}
 			>
-				The game server didn't return the list of places. Check that it is
+				The game server didn’t return the list of places. Check that it is
 				running.
 			</EmptyState>
 		);
@@ -177,43 +178,19 @@ export default function WorldPage() {
 	return (
 		<MasterDetail
 			title="Map"
-			listLabel="All places"
+			intro="Gold passages are open to you from here."
+			pickerLabel="All places"
 			detailKey={selected?.id}
 			detailOpen={detailOpen}
 			onBack={() => setDetailOpen(false)}
-			list={
-				<ul>
-					{locations.map((loc) => {
-						const { area, place } = splitPlaceName(loc.name);
-						const isHere = loc.id === currentLocation;
-						return (
-							<ListRow
-								key={loc.id}
-								selected={selected?.id === loc.id}
-								onSelect={() => select(loc.id)}
-							>
-								<span className="text-caption text-faint">
-									{area ?? "Outside"}
-								</span>
-								<span className="flex items-center gap-2 font-display text-title">
-									{place}
-									{isHere && (
-										<MapPin aria-hidden className="size-4 text-gilt" />
-									)}
-								</span>
-								<span className="text-label text-muted">
-									{isHere
-										? "You are here"
-										: connected.includes(loc.id)
-											? "Next door"
-											: "Further away"}
-									{loc.npcs_present.length > 0 &&
-										` · ${loc.npcs_present.map((n) => n.name).join(", ")}`}
-								</span>
-							</ListRow>
-						);
-					})}
-				</ul>
+			picker={
+				<MapChart
+					locations={locations}
+					currentId={currentLocation}
+					reachableIds={connected}
+					selectedId={selected?.id}
+					onSelect={select}
+				/>
 			}
 			detail={
 				selected && (

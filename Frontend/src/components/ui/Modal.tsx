@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Ornament } from "@/components/ui/Ornament";
 import { IconButton } from "@/components/ui/IconButton";
 
 const FOCUSABLE =
@@ -12,8 +13,8 @@ interface ModalProps {
 	open: boolean;
 	onClose: () => void;
 	title: string;
-	/** "center" for dialogs, "right" for a full-height side sheet. */
-	placement?: "center" | "right";
+	/** "center" for dialogs, "left" for a full-height side sheet. */
+	placement?: "center" | "left";
 	children: ReactNode;
 }
 
@@ -70,7 +71,7 @@ export function Modal({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [open, onClose]);
 
-	const isSheet = placement === "right";
+	const isSheet = placement === "left";
 
 	return createPortal(
 		<AnimatePresence>
@@ -78,12 +79,12 @@ export function Modal({
 				<div
 					className={cn(
 						"fixed inset-0 z-50 flex",
-						isSheet ? "justify-end" : "items-center justify-center p-4",
+						isSheet ? "justify-start" : "items-center justify-center p-4",
 					)}
 				>
 					<motion.div
 						aria-hidden
-						className="absolute inset-0 bg-ground/80"
+						className="absolute inset-0 bg-ground/85"
 						initial={{ opacity: 0 }}
 						animate={{ opacity: 1 }}
 						exit={{ opacity: 0 }}
@@ -97,18 +98,18 @@ export function Modal({
 						aria-labelledby={titleId}
 						tabIndex={-1}
 						className={cn(
-							"relative flex flex-col border bg-surface shadow-2xl shadow-black/60",
+							"relative flex flex-col border bg-surface",
 							isSheet
-								? "h-full w-[min(26rem,100%)] border-y-0 border-r-0"
-								: "max-h-full w-full max-w-sm rounded-xl",
+								? "h-full w-[min(26rem,100%)] border-y-0 border-l-0"
+								: "max-h-full w-full max-w-sm border-gilt/50",
 						)}
-						initial={isSheet ? { x: "100%" } : { opacity: 0, y: 8 }}
+						initial={isSheet ? { x: "-100%" } : { opacity: 0, y: 8 }}
 						animate={isSheet ? { x: 0 } : { opacity: 1, y: 0 }}
-						exit={isSheet ? { x: "100%" } : { opacity: 0, y: 8 }}
+						exit={isSheet ? { x: "-100%" } : { opacity: 0, y: 8 }}
 						transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
 					>
-						<div className="flex items-center justify-between gap-2 border-b py-2 pl-5 pr-2">
-							<h2 id={titleId} className="text-title">
+						<div className="flex items-center justify-between gap-2 pb-1 pl-6 pr-3 pt-4">
+							<h2 id={titleId} className="text-headline">
 								{title}
 							</h2>
 							<IconButton
@@ -118,6 +119,7 @@ export function Modal({
 								tooltipSide="left"
 							/>
 						</div>
+						<Ornament className="mb-3 px-6" />
 						<div className="min-h-0 flex-1 scroll-area">{children}</div>
 					</motion.div>
 				</div>

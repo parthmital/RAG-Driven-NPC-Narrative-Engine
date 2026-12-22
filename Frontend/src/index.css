@@ -6,23 +6,24 @@
 	:root {
 		color-scheme: dark;
 
-		/* Lapis night: a palace hall after dark. */
-		--ground: 224 34% 7%;
-		--surface: 223 30% 10%;
-		--raised: 222 26% 14%;
-		/* Sandstone and bronze, so every border reads as carved trim. */
-		--line: 34 20% 22%;
+		/* Dark stone, warmed by torchlight. */
+		--ground: 26 20% 5%;
+		--surface: 28 17% 8%;
+		--raised: 30 16% 13%;
+		--line: 34 18% 24%;
 
-		--text: 38 40% 88%;
-		--muted: 35 18% 67%;
-		--faint: 33 11% 52%;
+		/* Sandstone. */
+		--text: 38 36% 89%;
+		--muted: 36 16% 71%;
+		--faint: 34 11% 58%;
 
-		--gilt: 41 74% 58%;
-		--gilt-ink: 224 40% 8%;
-		/* Turquoise tilework. */
-		--arcane: 173 46% 56%;
-		/* Pomegranate. */
-		--ember: 354 66% 62%;
+		/* Aged gold. */
+		--gilt: 40 58% 61%;
+		--gilt-ink: 28 40% 7%;
+		/* Lapis and turquoise tile. */
+		--arcane: 186 42% 64%;
+		/* Crimson. */
+		--ember: 6 74% 67%;
 	}
 
 	*,
@@ -46,66 +47,33 @@
 
 	body {
 		@apply bg-ground font-ui text-body text-text antialiased;
-		-webkit-tap-highlight-color: transparent;
-		text-rendering: optimizeLegibility;
+		/* Alegreya's default old-style zero reads as the letter o. */
+		font-feature-settings: "lnum";
 	}
 
 	h1,
 	h2,
 	h3 {
-		@apply font-display font-semibold text-text;
+		@apply font-display font-medium text-text;
 	}
 
 	::selection {
 		background: hsl(var(--gilt) / 0.3);
-		color: hsl(var(--text));
 	}
 
-	:focus {
-		outline: none;
-	}
 	:focus-visible {
 		outline: 2px solid hsl(var(--gilt));
 		outline-offset: 2px;
-		border-radius: 4px;
 	}
 
-	input,
-	textarea {
-		caret-color: hsl(var(--gilt));
-	}
 	input::placeholder,
 	textarea::placeholder {
 		color: hsl(var(--faint));
-		opacity: 1;
-	}
-	input:-webkit-autofill,
-	input:-webkit-autofill:hover,
-	input:-webkit-autofill:focus {
-		-webkit-text-fill-color: hsl(var(--text));
-		-webkit-box-shadow: 0 0 0 100px hsl(var(--raised)) inset;
-		transition: background-color 9999s;
 	}
 
 	* {
 		scrollbar-width: thin;
 		scrollbar-color: hsl(var(--line)) transparent;
-	}
-	::-webkit-scrollbar {
-		width: 10px;
-		height: 10px;
-	}
-	::-webkit-scrollbar-track {
-		background: transparent;
-	}
-	::-webkit-scrollbar-thumb {
-		background: hsl(var(--line));
-		border: 3px solid transparent;
-		border-radius: 999px;
-		background-clip: padding-box;
-	}
-	::-webkit-scrollbar-thumb:hover {
-		background-color: hsl(var(--faint));
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -129,28 +97,6 @@
 		position: relative;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		-webkit-overflow-scrolling: touch;
-	}
-
-	/*
-	 * Girih: a faint eight-pointed star lattice, like carved palace screens.
-	 * Background texture only, on the header, tab bar, and title screens.
-	 */
-	.girih {
-		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' fill='none' stroke='%23e0ad4c' stroke-opacity='.06' stroke-width='1'%3E%3Cpath d='M12 12h24v24H12zM24 7l17 17-17 17L7 24zM24 0v7M24 41v7M0 24h7M41 24h7'/%3E%3C/svg%3E");
-		background-size: 48px 48px;
-		background-position: center;
-	}
-
-	/* Compact controls: eased colour changes and an instant press-in. */
-	.press {
-		transition-property:
-			color, background-color, border-color, opacity, transform;
-		transition-duration: 150ms;
-		transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-	}
-	.press:active:not(:disabled) {
-		transform: scale(0.97);
 	}
 
 	@keyframes fade-in {
@@ -164,19 +110,6 @@
 
 	.no-scrollbar {
 		scrollbar-width: none;
-	}
-	.no-scrollbar::-webkit-scrollbar {
-		display: none;
-	}
-
-	@keyframes rise-in {
-		from {
-			opacity: 0;
-			transform: translateY(6px);
-		}
-	}
-	.animate-in {
-		animation: rise-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	@keyframes thinking {

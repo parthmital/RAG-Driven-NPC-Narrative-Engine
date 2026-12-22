@@ -3,6 +3,7 @@ import { DoorOpen } from "lucide-react";
 import { useGameStore } from "@/stores/gameStore";
 import { useLocations } from "@/hooks/useLocations";
 import { splitPlaceName, toTitleCase } from "@/lib/format";
+import { Ornament } from "@/components/ui/Ornament";
 import { SectionLabel } from "@/components/ui/EmptyState";
 
 /** Where the player stands and the ways out. */
@@ -26,7 +27,7 @@ export function PlaceSection() {
 				<>
 					<span
 						aria-hidden
-						className="block h-4 w-32 animate-pulse rounded bg-raised"
+						className="block h-4 w-32 animate-pulse bg-raised"
 					/>
 					<span className="sr-only">{toTitleCase(id)}</span>
 				</>
@@ -49,22 +50,21 @@ export function PlaceSection() {
 	return (
 		<section aria-labelledby="place-heading" className="flex flex-col gap-4">
 			<div>
-				<p className="text-caption text-faint">
+				<p className="text-label text-faint">
 					{area ?? "Location"} · Turn {turn}
 				</p>
 				<h2 id="place-heading" className="text-headline">
 					{place}
 				</h2>
+				<Ornament className="mt-3" />
 			</div>
 			{description && (
-				<p className="font-read text-body leading-relaxed text-muted">
-					{description}
-				</p>
+				<p className="font-read text-read text-muted">{description}</p>
 			)}
 			{exits.length > 0 && (
 				<div className="flex flex-col gap-2">
 					<SectionLabel>Exits</SectionLabel>
-					<ul className="flex flex-col">
+					<ul className="flex flex-col divide-y border-y">
 						{exits.map((id) => (
 							<li key={id}>
 								<button
@@ -72,14 +72,14 @@ export function PlaceSection() {
 									onClick={() => travel(id)}
 									disabled={isProcessing || travellingTo !== null}
 									aria-busy={travellingTo === id || undefined}
-									className="group flex min-h-11 fine:min-h-9 w-full items-center gap-3 rounded-md px-2 text-left text-body text-text transition-colors duration-150 hover:bg-raised active:bg-raised/70 disabled:cursor-not-allowed disabled:opacity-50"
+									className="group flex min-h-11 w-full items-center gap-3 px-1 text-left text-body text-text transition-colors duration-150 hover:bg-raised active:bg-raised/70 disabled:cursor-not-allowed disabled:opacity-50"
 								>
 									<DoorOpen
 										aria-hidden
 										className="size-4 shrink-0 text-faint transition-colors group-hover:text-gilt"
 									/>
 									<span className="flex-1">{exitName(id)}</span>
-									<span className="text-label text-faint group-hover:text-gilt">
+									<span className="text-label font-bold text-muted group-hover:text-gilt">
 										{travellingTo === id ? "Travelling…" : "Go"}
 									</span>
 								</button>

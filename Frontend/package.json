@@ -21,9 +21,9 @@
 		"check": "npm run format:check && npm run typecheck && npm run lint && npm run test && npm run build"
 	},
 	"dependencies": {
-		"@fontsource-variable/instrument-sans": "^5.3.1",
-		"@fontsource-variable/literata": "^5.3.1",
-		"@fontsource/el-messiri": "^5.3.1",
+		"@fontsource-variable/alegreya": "^5.3.1",
+		"@fontsource-variable/cinzel": "^5.3.1",
+		"@fontsource/alegreya-sans": "^5.3.1",
 		"clsx": "^2.1.1",
 		"framer-motion": "^12.34.3",
 		"lucide-react": "^0.462.0",

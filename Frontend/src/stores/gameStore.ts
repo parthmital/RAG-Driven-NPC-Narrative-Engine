@@ -332,11 +332,11 @@ export const useGameStore = create<GameState>((set, get) => ({
 		} catch (error) {
 			console.error("[GameStore] Failed to move player:", error);
 			const errMsg = errorMessage(error, "Cannot travel there.");
-			toast.error("Couldn't travel", {
+			toast.error("Couldn’t travel", {
 				description: errMsg,
 			});
 			get().addMessage(
-				systemMessage(`Couldn't travel: ${errMsg}`, `err-${Date.now()}`, true),
+				systemMessage(`Couldn’t travel: ${errMsg}`, `err-${Date.now()}`, true),
 			);
 			throw error;
 		}
@@ -431,7 +431,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			get().addMessage(systemMessage(`You took ${itemName}.`));
 		} catch (error) {
 			console.error("[GameStore] Pickup error:", error);
-			toast.error("Couldn't take it", {
+			toast.error("Couldn’t take it", {
 				description: errorMessage(error, "Could not pick up the item."),
 			});
 			throw error;
@@ -453,7 +453,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			get().addMessage(systemMessage(`You left ${itemName} here.`));
 		} catch (error) {
 			console.error("[GameStore] Drop error:", error);
-			toast.error("Couldn't drop it", {
+			toast.error("Couldn’t drop it", {
 				description: errorMessage(error, "Could not drop the item."),
 			});
 			throw error;
