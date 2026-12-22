@@ -1,7 +1,7 @@
 # Design
 
 Purpose: how the UI looks and behaves. Read when: changing any user-facing UI.
-Last verified: 2026-10-26.
+Last verified: 2026-12-22.
 
 The design system and UI decisions of The Obsidian Flask frontend (`Frontend/`). Keep this file in sync with the code it describes: tokens in [Frontend/src/index.css](Frontend/src/index.css) and [Frontend/tailwind.config.ts](Frontend/tailwind.config.ts), primitives in [Frontend/src/components/ui/](Frontend/src/components/ui/), and screens in [Frontend/src/pages/](Frontend/src/pages/). Module boundaries are in [ARCHITECTURE.md](ARCHITECTURE.md); screenshots are in the [README](README.md#screenshots).
 
@@ -22,19 +22,19 @@ The first screen after boot is the title screen, because the player must choose 
 
 Colours are HSL CSS variables on `:root` in `index.css`, exposed to Tailwind by role through `token()` in `tailwind.config.ts`, so every class supports alpha (`bg-gilt/10`). There is one theme, dark (`color-scheme: dark`, `theme-color #0c0f18`).
 
-| Token      | HSL           | Role                                                                                                           |
-| ---------- | ------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ground`   | `224 34% 7%`  | Page background (lapis night), modal backdrop (`ground/80`)                                                    |
-| `surface`  | `223 30% 10%` | Header, tab bar, side panels, dialogs, the arch niche                                                          |
-| `raised`   | `222 26% 14%` | Inputs, hover and selected rows, tooltips, toasts, empty meter track                                           |
-| `line`     | `34 20% 22%`  | Every border (set globally on `*`), scrollbar thumb; sandstone, so borders read as carved trim                 |
-| `text`     | `38 40% 88%`  | Body text, warm desert sand                                                                                    |
-| `muted`    | `35 18% 67%`  | Secondary text, inactive nav and controls                                                                      |
-| `faint`    | `33 11% 52%`  | Hints, captions, placeholders, idle icons                                                                      |
-| `gilt`     | `41 74% 58%`  | The player: their lines, primary actions, focus ring, caret, selection, selected tabs, the game title          |
-| `gilt-ink` | `224 40% 8%`  | Text on gilt fills                                                                                             |
-| `arcane`   | `173 46% 56%` | Turquoise tilework. NPCs: speaker names, the addressed person, positive trust, live connection, slash commands |
-| `ember`    | `354 66% 62%` | Pomegranate. Danger, distrust, errors, invalid fields, reconnecting                                            |
+| Token      | HSL           | Role                                                                                                                                                            |
+| ---------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ground`   | `224 34% 7%`  | Page background (lapis night), modal backdrop (`ground/80`)                                                                                                     |
+| `surface`  | `223 30% 10%` | Header, tab bar, side panels, dialogs, the arch niche                                                                                                           |
+| `raised`   | `222 26% 14%` | Inputs, hover and selected rows, tooltips, toasts                                                                                                               |
+| `line`     | `34 20% 22%`  | Every border (set globally on `*`), scrollbar thumb, empty meter track; sandstone, so borders read as carved trim and the track stays visible on a selected row |
+| `text`     | `38 40% 88%`  | Body text, warm desert sand                                                                                                                                     |
+| `muted`    | `35 18% 67%`  | Secondary text, inactive nav and controls                                                                                                                       |
+| `faint`    | `33 11% 52%`  | Hints, captions, placeholders, idle icons                                                                                                                       |
+| `gilt`     | `41 74% 58%`  | The player: their lines, primary actions, focus ring, caret, selection, selected tabs, the game title                                                           |
+| `gilt-ink` | `224 40% 8%`  | Text on gilt fills                                                                                                                                              |
+| `arcane`   | `173 46% 56%` | Turquoise tilework. NPCs: speaker names, the addressed person, positive trust, live connection, slash commands                                                  |
+| `ember`    | `354 66% 62%` | Pomegranate. Danger, distrust, errors, invalid fields, reconnecting                                                                                             |
 
 Rules:
 
@@ -44,7 +44,7 @@ Rules:
 
 ## Type
 
-Three families, loaded from Google Fonts in `index.html` with `display=swap` and explicit fallbacks:
+Three families, self-hosted through Fontsource packages imported in `src/main.tsx`, with `display=swap` and explicit fallbacks. No request leaves for a font service:
 
 | Family          | Class          | Weights              | Use                                                      |
 | --------------- | -------------- | -------------------- | -------------------------------------------------------- |
@@ -108,25 +108,25 @@ Target range: 320px wide to wide desktop, with no horizontal scroll, including a
 | Component      | Purpose                                                      | Variants and states                                                                                                                                                                                          |
 | -------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Button`       | Every text button                                            | `primary` (gilt fill), `secondary` (bordered, default), `ghost`, `danger`; hover, active, focus-visible, disabled, `loading` (spinner replaces icon, `aria-busy`), `block`; 44px high, 36px on fine pointers |
-| `IconButton`   | Icon-only actions                                            | 44px square, 36px on fine pointers; its `label` is both the accessible name and the tooltip; hover, active, disabled                                                                                         |
-| `Tooltip`      | Visual label for icon controls                               | Shows on hover after 300ms and immediately on keyboard focus; `top`, `bottom`, `left`; hidden from assistive tech                                                                                            |
+| `IconButton`   | Icon-only actions                                            | 44px square, 36px on fine pointers; its `label` is both the accessible name and the tooltip; `shortcut` adds a key badge and `aria-keyshortcuts`; hover, active, disabled                                    |
+| `Tooltip`      | Visual label for icon controls                               | Shows on hover after 300ms and immediately on keyboard focus; stays while the pointer is over it; Escape dismisses it; `top`, `bottom`, `left`; hidden from assistive tech                                   |
 | `Modal`        | Dialogs and side sheets                                      | `center` (fade and rise) or `right` (slide-in sheet); backdrop, focus trap, Escape and outside-click close, focus return, `data-autofocus`                                                                   |
-| `ChoiceGroup`  | Single choice from a small set, replacing radios and selects | `pills` (short labels) or `cards` (label plus description); roving focus, arrow keys, selected, invalid, disabled                                                                                            |
+| `ChoiceGroup`  | Single choice from a small set, replacing radios and selects | `pills` (short labels) or `cards` (label plus description); roving focus, arrow keys, Home and End, selected, invalid, disabled                                                                              |
 | `Field`        | Label, hint, control, and inline error                       | Error renders with an icon and `role="alert"`; `inputClass` styles text inputs (hover, focus, invalid, disabled)                                                                                             |
 | `Stepper`      | Numeric entry (age)                                          | Text input with numeric keyboard plus decrement and increment buttons; arrow keys step; buttons disable at bounds                                                                                            |
-| `EmptyState`   | What is missing and what to do                               | Icon, title, explanation, optional action                                                                                                                                                                    |
+| `EmptyState`   | What is missing and what to do                               | Icon, title, explanation, optional action; `pageTitle` makes the title the page's `h1`                                                                                                                       |
 | `ArchFrame`    | Pointed Persian arch niche framing the emblem                | Title screen and boot gate; gilt outer arch on a `surface` fill, inner hairline, plinth line; the SVG is `aria-hidden`                                                                                       |
 | `SectionLabel` | Panel section heading                                        | Optional count pill                                                                                                                                                                                          |
 | `Toaster`      | Transient feedback (sonner, unstyled and themed)             | `success` (gilt icon), `info` (arcane), `error` (ember border); bottom right                                                                                                                                 |
 
 ### Layout (`components/layout/`)
 
-| Component        | Purpose                                                                                                                                                                                               |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BootGate`       | Holds the app until the backend is ready, with the emblem in an `ArchFrame` on the girih ground; explains slow starts after 8 s and a stopped server after 90 s                                       |
-| `GameLayout`     | Girih-textured header with a `gilt/20` rule (logo, gilt title, inline tabs, player name, connection dot, menu), routed content, tab bar, Menu dialog; redirects to the title screen without a session |
-| `GameNavigation` | Scene, Map, People, Journal; inline tabs from `md`, a four-item tab bar below                                                                                                                         |
-| `MasterDetail`   | List and detail side by side from `lg`; below, one at a time with a back button. `ListRow` marks the selected row with a gilt left rule                                                               |
+| Component        | Purpose                                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BootGate`       | Holds the app until the backend is ready, with the emblem in an `ArchFrame` on the girih ground; explains slow starts after 8 s and a stopped server after 90 s                                                                 |
+| `GameLayout`     | Skip link to the content, girih-textured header with a `gilt/20` rule (logo, gilt title, inline tabs, player name, connection dot, menu), routed content, tab bar, Menu dialog; redirects to the title screen without a session |
+| `GameNavigation` | Scene, Map, People, Journal; inline tabs from `md`, a four-item tab bar below                                                                                                                                                   |
+| `MasterDetail`   | List and detail side by side from `lg`; below, one at a time with a back button, and focus moves to the detail and back to its row. `ListRow` marks the selected row with a gilt left rule                                      |
 
 ### Game (`components/game/`)
 
@@ -143,18 +143,19 @@ Cards are used only for repeated items (people in the room, background choices) 
 
 ### State coverage
 
-| State         | How it is shown                                                                                                                                                   |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hover         | One step lighter surface (`raised`) or border `faint`; only on hover-capable devices (`hoverOnlyWhenSupported`)                                                   |
-| Focus-visible | 2px gilt outline, 2px offset, on every focusable element; inputs switch their border to gilt                                                                      |
-| Active        | `.press` scales to 0.97 instantly; fills darken a step                                                                                                            |
-| Selected      | Gilt border and `gilt/10` fill (choices), gilt left rule (list rows), `gilt/10` fill and gilt text (top tabs), gilt text (tab bar), arcane border (addressed NPC) |
-| Disabled      | 40% to 60% opacity and `not-allowed` cursor; Send turns `raised` with a `faint` icon                                                                              |
-| Loading       | Spinner inside the button; "Travelling..." on an exit; skeleton bars for exit names; three pulsing arcane dots while an NPC replies                               |
-| Invalid       | Ember border and inline ember error after the first submit; focus moves to the first invalid field                                                                |
-| Success       | Gilt toast                                                                                                                                                        |
-| Empty         | `EmptyState` on Journal, People, Map, and Load game, saying what is missing and what to do                                                                        |
-| Connection    | Arcane dot when live, pulsing ember dot while reconnecting                                                                                                        |
+| State          | How it is shown                                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hover          | One step lighter surface (`raised`) or border `faint`; only on hover-capable devices (`hoverOnlyWhenSupported`)                                                   |
+| Focus-visible  | 2px gilt outline, 2px offset, on every focusable element; inputs switch their border to gilt                                                                      |
+| Active         | `.press` scales to 0.97 instantly; fills darken a step                                                                                                            |
+| Selected       | Gilt border and `gilt/10` fill (choices), gilt left rule (list rows), `gilt/10` fill and gilt text (top tabs), gilt text (tab bar), arcane border (addressed NPC) |
+| Disabled       | 40% to 60% opacity and `not-allowed` cursor; Send turns `raised` with a `faint` icon                                                                              |
+| Loading        | Spinner inside the button; "Travelling..." on an exit; skeleton bars for exit names; three pulsing arcane dots while an NPC replies                               |
+| Invalid        | Ember border and inline ember error after the first submit; focus moves to the first invalid field                                                                |
+| Success        | Gilt toast                                                                                                                                                        |
+| Empty          | `EmptyState` on Journal, People, Map, and Load game, saying what is missing and what to do                                                                        |
+| Request failed | An explanation and a `Try again` button in place of the missing content                                                                                           |
+| Connection     | Arcane dot when live, pulsing ember dot when not; its label reads "Live updates on" or "Live updates off", because turns still work over REST                     |
 
 ## Icons
 
@@ -196,6 +197,8 @@ Motion only clarifies state or arrival. `prefers-reduced-motion` reduces every C
 | `<dialog>`                                                      | `Modal` with its own backdrop, animation, and focus trap |
 | `<meter>`, `<progress>`                                         | `TrustScale` and the standing scale, with `role="meter"` |
 | Focus ring, selection, caret, placeholder, autofill, scrollbars | Styled in the base layer of `index.css`                  |
+
+Every screen sets its own document title and has one `h1`. The transcript is a focusable region, so it scrolls from the keyboard.
 
 Real `<input>` and `<textarea>` elements remain for typing, fully restyled. An audit of [`Frontend/src`](Frontend/src) on 8 October 2026 found no `alert(`, `confirm(`, `prompt(`, `<select`, `<datalist`, `<details`, `<dialog`, `<progress`, `<meter`, native picker input types, or `title=` attributes on elements, and the only form uses `noValidate`.
 
@@ -242,7 +245,8 @@ The conversation is set like a play script: a right-aligned speaker gutter, gilt
 | Failed turns restore the player's text                                    | A server error must not cost the player what they typed                                                                                                |
 | Hover styles only on hover-capable devices                                | Prevents sticky hover after a tap on touch screens                                                                                                     |
 | 44px minimum touch targets                                                | On touch, every button, row, choice, and icon button meets it (`min-h-11`, `size-11`)                                                                  |
+| Fonts served with the app                                                 | The interface needs no outside host, the content security policy can stay at `'self'`, and players' addresses are not sent to a font service           |
 
 ## Verification
 
-Checked on 8 October 2026 against the source and in Chrome at 1440x900 (fine pointer) and 390x844 (touch): title, Scene, Map, People, Journal, and the Menu dialog render with no clipped text or horizontal scroll. The screenshots in [docs/screenshots/](docs/screenshots/) show this restyle.
+Checked on 22 December 2026 in Chromium. [`Frontend/e2e/game.spec.ts`](Frontend/e2e/game.spec.ts) checks every screen at 1440x900 (fine pointer) and on a Pixel 7 profile (touch) for axe violations and horizontal scroll, and covers keyboard use, focus, and retry actions. The screenshots in [docs/screenshots/](docs/screenshots/) are 1920x869 captures from the same day, taken before the first turn. Not checked: a screen reader, Firefox, and Safari.

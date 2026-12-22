@@ -50,7 +50,7 @@ The repository also contains a full evaluation of the engine's two mechanisms, s
 
 The interface is styled as a Persian palace at night, after Prince of Persia: lapis surfaces, sandstone trim, gold for the player, and turquoise for NPCs. The design system is in [DESIGN.md](DESIGN.md).
 
-Title screen with resume, new game, and load game:
+Title screen on a first visit. Continue and Load game appear once a save exists:
 
 ![Title screen](docs/screenshots/title-screen.png)
 
@@ -92,13 +92,13 @@ Expected result: the backend is ready on `http://127.0.0.1:8000/health`, the Vit
 
 Common quick start errors:
 
-| Problem                                     | Likely cause                                          | Resolution                                                                |
-| ------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| `Port 8000 is busy` or `Port 8080 is busy`  | Another process or an earlier run holds the port      | Stop that process, then rerun `npm run dev`                               |
-| First setup run takes several minutes       | PyTorch is downloaded and unpacked into `.venv`       | Wait while `Still ...` status lines appear. Later runs reuse `.cache`     |
-| Frontend stays on the loading screen        | Backend `/health` is not ready                        | Check the backend terminal output and open `http://127.0.0.1:8000/health` |
-| Action submission fails                     | Missing or invalid `GROQ_API_KEY`                     | Set `GROQ_API_KEY` in `Backend/.env` and restart                          |
-| Character creation returns validation error | `age` is below `18` or required text fields are empty | Use a non empty name, gender, occupation, and age `18` or higher          |
+| Problem                                     | Likely cause                                                                            | Resolution                                                                |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `Port 8000 is busy` or `Port 8080 is busy`  | Another process or an earlier run holds the port                                        | Stop that process, then rerun `npm run dev`                               |
+| First setup run takes several minutes       | PyTorch is downloaded and unpacked into `.venv`                                         | Wait while `Still ...` status lines appear. Later runs reuse `.cache`     |
+| Frontend stays on the loading screen        | Backend `/health` is not ready                                                          | Check the backend terminal output and open `http://127.0.0.1:8000/health` |
+| Action submission fails                     | Missing or invalid `GROQ_API_KEY`                                                       | Set `GROQ_API_KEY` in `Backend/.env` and restart                          |
+| Character creation returns validation error | A text field is empty or longer than `80` characters, or `age` is outside `18` to `120` | Correct the field named in the error                                      |
 
 ## Project overview
 
@@ -203,28 +203,30 @@ The module map, dependency rules, the places where new code belongs, and the kno
 
 Game application (versions from repository files):
 
-| Technology            | Version or range                | Purpose                         | Where used                                                                                                               | Why it is needed                                                                                                              |
-| --------------------- | ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Python                | `3.10` or newer; local `3.11.9` | Backend runtime                 | `Backend`                                                                                                                | Runs FastAPI, LangGraph, persistence, embeddings, and LLM client code                                                         |
-| Node.js               | `^20.19.0 or >=22.12.0`         | Frontend runtime and build      | `package.json`, [`Frontend/package.json`](Frontend/package.json)                                                         | Required by Vite and the React SWC plugin                                                                                     |
-| FastAPI               | `>=0.111,<1.0`                  | HTTP and WebSocket API          | [`Backend/api`](Backend/api)                                                                                             | Provides route decorators, request validation, CORS middleware, and OpenAPI generation                                        |
-| Pydantic              | `>=2.0,<3.0`                    | Data validation                 | [`Backend/api/schemas.py`](Backend/api/schemas.py), [`Backend/schemas`](Backend/schemas)                                 | Defines API contracts, world state, event, and LLM output models                                                              |
-| LangGraph             | `>=0.2,<1.0`                    | Turn pipeline orchestration     | [`Backend/graph/definition.py`](Backend/graph/definition.py)                                                             | Runs the fixed graph from input to output                                                                                     |
-| Groq SDK              | `>=0.9.0`                       | LLM provider client             | [`Backend/llm/groq_client.py`](Backend/llm/groq_client.py)                                                               | Sends prompts to the configured Groq model ([`openai/gpt-oss-120b`](https://console.groq.com/docs/model/openai/gpt-oss-120b)) |
-| Sentence Transformers | `>=2.7,<6.0`                    | Text embeddings                 | [`Backend/memory/embedder.py`](Backend/memory/embedder.py)                                                               | Converts player input to 384-dimensional vectors                                                                              |
-| PyTorch               | `>=2.2,<3.0`                    | ML runtime                      | Backend embeddings                                                                                                       | Required by sentence transformers                                                                                             |
-| FAISS CPU             | `>=1.7,<2.0`                    | Vector search                   | [`Backend/memory/faiss_index.py`](Backend/memory/faiss_index.py)                                                         | Exact inner product search over memory vectors                                                                                |
-| NumPy                 | `>=1.24,<3.0`                   | Vector arrays                   | [`Backend/memory`](Backend/memory)                                                                                       | Holds embeddings for FAISS. NumPy 2 is allowed because NumPy 1.x has no wheels for Python 3.13 and newer                      |
-| Uvicorn (standard)    | `>=0.30,<1.0`                   | ASGI server                     | [`Backend/server.py`](Backend/server.py)                                                                                 | Serves FastAPI and installs `websockets` for `/ws/game`. `websockets` is not pinned separately (see Troubleshooting)          |
-| SQLite                | Python standard library         | Event store and embedding cache | [`Backend/core/event_store.py`](Backend/core/event_store.py), [`Backend/memory/embedder.py`](Backend/memory/embedder.py) | Stores events and cached vectors without a separate database server                                                           |
-| React                 | `^18.3.1`                       | UI framework                    | [`Frontend/src`](Frontend/src)                                                                                           | Renders the game interface                                                                                                    |
-| TypeScript            | `^5.8.3`                        | Frontend typing                 | [`Frontend/src`](Frontend/src), config files                                                                             | Provides typed API client, store, and UI code                                                                                 |
-| Vite                  | `^8.1.5`                        | Dev server and build tool       | [`Frontend/vite.config.ts`](Frontend/vite.config.ts)                                                                     | Serves the local frontend and builds production assets                                                                        |
-| Tailwind CSS          | `^3.4.17`                       | Styling                         | [`Frontend/src/index.css`](Frontend/src/index.css), [`Frontend/tailwind.config.ts`](Frontend/tailwind.config.ts)         | Provides utility classes and theme tokens                                                                                     |
-| Zustand               | `^5.0.11`                       | Client state                    | [`Frontend/src/stores`](Frontend/src/stores)                                                                             | Stores session, game, and UI state                                                                                            |
-| React Router DOM      | `^6.30.1`                       | Frontend routing                | [`Frontend/src/App.tsx`](Frontend/src/App.tsx)                                                                           | Defines menu, game, world, NPC, journal, session, and 404 routes                                                              |
-| Framer Motion         | `^12.34.3`                      | UI animation                    | [`Frontend/src/components/ui/Modal.tsx`](Frontend/src/components/ui/Modal.tsx)                                           | Animates the menu dialog and the scene sheet, honouring reduced motion                                                        |
-| Lucide React          | `^0.462.0`                      | Icons                           | Frontend components                                                                                                      | One consistent icon set for navigation, actions, and states                                                                   |
+| Technology              | Version or range                | Purpose                         | Where used                                                                                                               | Why it is needed                                                                                                              |
+| ----------------------- | ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Python                  | `3.10` or newer; local `3.11.9` | Backend runtime                 | `Backend`                                                                                                                | Runs FastAPI, LangGraph, persistence, embeddings, and LLM client code                                                         |
+| Node.js                 | `^20.19.0 or >=22.12.0`         | Frontend runtime and build      | `package.json`, [`Frontend/package.json`](Frontend/package.json)                                                         | Required by Vite and the React SWC plugin                                                                                     |
+| FastAPI                 | `>=0.111,<1.0`                  | HTTP and WebSocket API          | [`Backend/api`](Backend/api)                                                                                             | Provides route decorators, request validation, CORS middleware, and OpenAPI generation                                        |
+| Pydantic                | `>=2.0,<3.0`                    | Data validation                 | [`Backend/api/schemas.py`](Backend/api/schemas.py), [`Backend/schemas`](Backend/schemas)                                 | Defines API contracts, world state, event, and LLM output models                                                              |
+| LangGraph               | `>=1.0.10,<2.0`                 | Turn pipeline orchestration     | [`Backend/graph/definition.py`](Backend/graph/definition.py)                                                             | Runs the fixed graph from input to output                                                                                     |
+| Groq SDK                | `>=0.9.0`                       | LLM provider client             | [`Backend/llm/groq_client.py`](Backend/llm/groq_client.py)                                                               | Sends prompts to the configured Groq model ([`openai/gpt-oss-120b`](https://console.groq.com/docs/model/openai/gpt-oss-120b)) |
+| Sentence Transformers   | `>=2.7,<6.0`                    | Text embeddings                 | [`Backend/memory/embedder.py`](Backend/memory/embedder.py)                                                               | Converts player input to 384-dimensional vectors                                                                              |
+| PyTorch                 | `>=2.2,<3.0`                    | ML runtime                      | Backend embeddings                                                                                                       | Required by sentence transformers                                                                                             |
+| FAISS CPU               | `>=1.7,<2.0`                    | Vector search                   | [`Backend/memory/faiss_index.py`](Backend/memory/faiss_index.py)                                                         | Exact inner product search over memory vectors                                                                                |
+| NumPy                   | `>=1.24,<3.0`                   | Vector arrays                   | [`Backend/memory`](Backend/memory)                                                                                       | Holds embeddings for FAISS. NumPy 2 is allowed because NumPy 1.x has no wheels for Python 3.13 and newer                      |
+| Uvicorn (standard)      | `>=0.30,<1.0`                   | ASGI server                     | [`Backend/server.py`](Backend/server.py)                                                                                 | Serves FastAPI and installs `websockets` for `/ws/game`. `websockets` is not pinned separately (see Troubleshooting)          |
+| SQLite                  | Python standard library         | Event store and embedding cache | [`Backend/core/event_store.py`](Backend/core/event_store.py), [`Backend/memory/embedder.py`](Backend/memory/embedder.py) | Stores events and cached vectors without a separate database server                                                           |
+| React                   | `^18.3.1`                       | UI framework                    | [`Frontend/src`](Frontend/src)                                                                                           | Renders the game interface                                                                                                    |
+| TypeScript              | `^5.8.3`                        | Frontend typing                 | [`Frontend/src`](Frontend/src), config files                                                                             | Provides typed API client, store, and UI code                                                                                 |
+| Vite                    | `^8.1.5`                        | Dev server and build tool       | [`Frontend/vite.config.ts`](Frontend/vite.config.ts)                                                                     | Serves the local frontend and builds production assets                                                                        |
+| Tailwind CSS            | `^3.4.17`                       | Styling                         | [`Frontend/src/index.css`](Frontend/src/index.css), [`Frontend/tailwind.config.ts`](Frontend/tailwind.config.ts)         | Provides utility classes and theme tokens                                                                                     |
+| Zustand                 | `^5.0.11`                       | Client state                    | [`Frontend/src/stores`](Frontend/src/stores)                                                                             | Stores session, game, and UI state                                                                                            |
+| React Router DOM        | `^7.18.8`                       | Frontend routing                | [`Frontend/src/App.tsx`](Frontend/src/App.tsx)                                                                           | Defines menu, game, world, NPC, journal, session, and 404 routes                                                              |
+| Framer Motion           | `^12.34.3`                      | UI animation                    | [`Frontend/src/components/ui/Modal.tsx`](Frontend/src/components/ui/Modal.tsx)                                           | Animates the menu dialog and the scene sheet, honouring reduced motion                                                        |
+| Lucide React            | `^0.462.0`                      | Icons                           | Frontend components                                                                                                      | One consistent icon set for navigation, actions, and states                                                                   |
+| Fontsource              | `^5.3.1`                        | Self-hosted fonts               | [`Frontend/src/main.tsx`](Frontend/src/main.tsx)                                                                         | Serves El Messiri, Literata, and Instrument Sans without a request to Google Fonts                                            |
+| Playwright and axe-core | `^1.66.1`, `^4.14.1`            | Browser and accessibility tests | [`Frontend/e2e`](Frontend/e2e)                                                                                           | Plays the built game in Chromium on desktop and phone sizes                                                                   |
 
 Evaluation notebook (versions from [`notebooks/outputs/metrics/run_manifest.json`](notebooks/outputs/metrics/run_manifest.json)):
 
@@ -253,7 +255,8 @@ RAG-Driven-NPC-Narrative-Engine/
 |   |   |-- presenters.py
 |   |   |-- realtime.py
 |   |   |-- routes/
-|   |   `-- schemas.py
+|   |   |-- schemas.py
+|   |   `-- security.py
 |   |-- core/
 |   |   |-- event_store.py
 |   |   |-- reducer.py
@@ -288,6 +291,7 @@ RAG-Driven-NPC-Narrative-Engine/
 |   |-- requirements-dev.txt
 |   `-- server.py
 |-- Frontend/
+|   |-- e2e/
 |   |-- public/
 |   |-- src/
 |   |   |-- components/
@@ -298,14 +302,13 @@ RAG-Driven-NPC-Narrative-Engine/
 |   |   |-- pages/
 |   |   |-- services/
 |   |   |-- stores/
-|   |   |-- test/
 |   |   |-- types/
 |   |   |-- App.tsx
 |   |   |-- index.css
 |   |   `-- main.tsx
 |   |-- package.json
-|   |-- vite.config.ts
-|   `-- vitest.config.ts
+|   |-- playwright.config.ts
+|   `-- vite.config.ts
 |-- docs/
 |   |-- paper/
 |   |   |-- paper-preamble.tex
@@ -326,14 +329,17 @@ RAG-Driven-NPC-Narrative-Engine/
 |   |-- lib/workspace.mjs
 |   |-- dev.mjs
 |   |-- check.mjs
+|   |-- e2e.mjs
 |   |-- notebook_bundle.py
 |   |-- paper_submission.py
 |   `-- paper.mjs
+|-- .github/workflows/check.yml
 |-- .vscode/settings.json
 |-- AGENTS.md
 |-- ARCHITECTURE.md
 |-- DESIGN.md
 |-- RESEARCH.md
+|-- SECURITY.md
 |-- package.json
 `-- README.md
 ```
@@ -370,19 +376,19 @@ The first run can take several minutes because PyTorch (about 125 MB to download
 
 Backend configuration is loaded in [Backend/config.py](Backend/config.py). The backend calls `load_dotenv()`, so a local `.env` file can be used. `.env` files are ignored by `.gitignore`.
 
-| Variable         | Required                         | Purpose                                 | Expected format                     | Safe example                                | Default                               | Security notes                                                                                                             |
-| ---------------- | -------------------------------- | --------------------------------------- | ----------------------------------- | ------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GROQ_API_KEY`   | Required for LLM gameplay        | API key passed to the Groq SDK          | String secret                       | `gsk_replace_with_your_key`                 | Empty string                          | Do not commit. Missing or invalid values break LLM generation.                                                             |
-| `API_HOST`       | Optional                         | Backend bind host                       | Host or IP string                   | `0.0.0.0`                                   | `0.0.0.0`                             | Binding to `0.0.0.0` exposes the server on all interfaces.                                                                 |
-| `API_PORT`       | Optional                         | Backend port                            | Integer string                      | `8000`                                      | `8000`                                | Must match frontend proxy or deployment routing.                                                                           |
-| `FRONTEND_URL`   | Optional                         | Default CORS origin                     | URL                                 | `http://localhost:8080`                     | `http://localhost:8080`               | Used as fallback when `CORS_ORIGINS` is absent.                                                                            |
-| `CORS_ORIGINS`   | Optional                         | Allowed CORS origins                    | Comma separated URLs                | `http://localhost:8080,http://localhost:80` | Value of `FRONTEND_URL`               | Keep narrow outside local development.                                                                                     |
-| `SESSION_SECRET` | Optional in code                 | Session secret value loaded into config | String secret                       | `replace-with-random-secret`                | Random hex generated on process start | Loaded but not used elsewhere in the current code.                                                                         |
-| `DEBUG_ERRORS`   | Optional                         | Exposes internal exception details      | Boolean string                      | `false`                                     | `false`                               | Keep false outside local debugging.                                                                                        |
-| `LOG_LEVEL`      | Optional                         | Backend log verbosity                   | `debug`, `info`, `warning`, `error` | `info`                                      | `info`                                | `debug` adds per-turn retrieval, prompt, snapshot, and event lines. Invalid values stop startup.                           |
-| `LOG_FORMAT`     | Optional                         | Backend log line format                 | `text` or `json`                    | `json`                                      | `text`                                | `json` writes one object per line for log shippers. Invalid values stop startup.                                           |
-| `VITE_API_URL`   | Optional for frontend dev server | Backend target for Vite proxy           | URL                                 | `http://localhost:8000`                     | `http://localhost:8000`               | Used only by [`Frontend/vite.config.ts`](Frontend/vite.config.ts) during development. The runtime API base is `/api/game`. |
-| `VITE_DEV_HOST`  | Optional for frontend dev server | Vite bind host                          | Host or IP string                   | `localhost`                                 | `localhost`                           | Set to `0.0.0.0` only when LAN access is intended.                                                                         |
+| Variable        | Required                         | Purpose                                                                   | Expected format                     | Safe example                                | Default                 | Security notes                                                                                                             |
+| --------------- | -------------------------------- | ------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GROQ_API_KEY`  | Required for LLM gameplay        | API key passed to the Groq SDK                                            | String secret                       | `gsk_replace_with_your_key`                 | Empty string            | Do not commit. Missing or invalid values break LLM generation.                                                             |
+| `API_HOST`      | Optional                         | Backend bind host                                                         | Host or IP string                   | `127.0.0.1`                                 | `127.0.0.1`             | `0.0.0.0` exposes a server without accounts on every interface. Add the public host name to `ALLOWED_HOSTS` as well.       |
+| `API_PORT`      | Optional                         | Backend port                                                              | Integer string                      | `8000`                                      | `8000`                  | Must match frontend proxy or deployment routing.                                                                           |
+| `FRONTEND_URL`  | Optional                         | Default CORS origin                                                       | URL                                 | `http://localhost:8080`                     | `http://localhost:8080` | Used as fallback when `CORS_ORIGINS` is absent.                                                                            |
+| `CORS_ORIGINS`  | Optional                         | Origins whose pages may read responses, change state, and open WebSockets | Comma separated URLs                | `http://localhost:8080,http://localhost:80` | Value of `FRONTEND_URL` | Any other origin gets `403` on state-changing requests and sockets. Keep it narrow.                                        |
+| `ALLOWED_HOSTS` | Optional                         | `Host` header values the backend answers to                               | Comma separated host names          | `localhost,127.0.0.1`                       | `localhost,127.0.0.1`   | Any other host gets `400`, which stops DNS rebinding. `*` turns the check off.                                             |
+| `DEBUG_ERRORS`  | Optional                         | Exposes internal exception details                                        | Boolean string                      | `false`                                     | `false`                 | Keep false outside local debugging.                                                                                        |
+| `LOG_LEVEL`     | Optional                         | Backend log verbosity                                                     | `debug`, `info`, `warning`, `error` | `info`                                      | `info`                  | `debug` adds per-turn retrieval, prompt, snapshot, and event lines. Invalid values stop startup.                           |
+| `LOG_FORMAT`    | Optional                         | Backend log line format                                                   | `text` or `json`                    | `json`                                      | `text`                  | `json` writes one object per line for log shippers. Invalid values stop startup.                                           |
+| `VITE_API_URL`  | Optional for frontend dev server | Backend target for Vite proxy                                             | URL                                 | `http://localhost:8000`                     | `http://localhost:8000` | Used only by [`Frontend/vite.config.ts`](Frontend/vite.config.ts) during development. The runtime API base is `/api/game`. |
+| `VITE_DEV_HOST` | Optional for frontend dev server | Vite bind host                                                            | Host or IP string                   | `localhost`                                 | `localhost`             | Set to `0.0.0.0` only when LAN access is intended.                                                                         |
 
 ## Database and local data
 
@@ -449,6 +455,7 @@ Root ([package.json](package.json)):
 | ------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run dev`       | Repository root | Runs complete setup, starts both services, and opens the browser                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `npm run check`     | Repository root | Runs setup, clone detection, black, backend tests, the notebook backend-bundle check, frontend format check, typecheck, lint, tests, and build                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `npm run e2e`       | Repository root | Runs setup, downloads Chromium into `.cache/playwright` when missing, builds the frontend, and plays the game in the browser against the real backend with stubbed models. Needs ports `8000` and `8080` free and no API key. Extra arguments go to Playwright, for example `npm run e2e -- --project phone`                                                                                                                                                                                                                                     |
 | `npm run build`     | Repository root | Runs the frontend production build                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `npm run build:dev` | Repository root | Runs the frontend development build                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `npm run preview`   | Repository root | Serves the built frontend locally                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -466,19 +473,20 @@ Backend:
 
 Frontend scripts from [Frontend/package.json](Frontend/package.json):
 
-| Command                | Where to run | Purpose                                             |
-| ---------------------- | ------------ | --------------------------------------------------- |
-| `npm run dev`          | `Frontend`   | Starts the Vite dev server on port `8080`           |
-| `npm run build`        | `Frontend`   | Builds the production frontend bundle               |
-| `npm run build:dev`    | `Frontend`   | Builds the frontend in development mode             |
-| `npm run lint`         | `Frontend`   | Runs ESLint                                         |
-| `npm run preview`      | `Frontend`   | Serves the built frontend locally                   |
-| `npm run test`         | `Frontend`   | Runs Vitest once                                    |
-| `npm run test:watch`   | `Frontend`   | Runs Vitest in watch mode                           |
-| `npm run typecheck`    | `Frontend`   | Type-checks the app and the Vite config projects    |
-| `npm run format`       | `Frontend`   | Formats frontend files                              |
-| `npm run format:check` | `Frontend`   | Checks frontend formatting                          |
-| `npm run check`        | `Frontend`   | Runs format check, typecheck, lint, test, and build |
+| Command                | Where to run | Purpose                                                                                              |
+| ---------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | `Frontend`   | Starts the Vite dev server on port `8080`                                                            |
+| `npm run build`        | `Frontend`   | Builds the production frontend bundle                                                                |
+| `npm run build:dev`    | `Frontend`   | Builds the frontend in development mode                                                              |
+| `npm run lint`         | `Frontend`   | Runs ESLint                                                                                          |
+| `npm run preview`      | `Frontend`   | Serves the built frontend locally                                                                    |
+| `npm run test`         | `Frontend`   | Runs Vitest once                                                                                     |
+| `npm run test:watch`   | `Frontend`   | Runs Vitest in watch mode                                                                            |
+| `npm run typecheck`    | `Frontend`   | Type-checks the app and the Vite config projects                                                     |
+| `npm run format`       | `Frontend`   | Formats frontend files                                                                               |
+| `npm run e2e`          | `Frontend`   | Runs the browser tests against an existing build. Prefer the root command, which prepares everything |
+| `npm run format:check` | `Frontend`   | Checks frontend formatting                                                                           |
+| `npm run check`        | `Frontend`   | Runs format check, typecheck, lint, test, and build                                                  |
 
 ## API documentation
 
@@ -490,30 +498,37 @@ Base paths:
 - Game API: `/api/game`
 - WebSocket: `/ws/game/{session_id}`
 
-All endpoints are unauthenticated in the current code.
+All endpoints are unauthenticated in the current code. Before any route runs, [`Backend/api/security.py`](Backend/api/security.py) and the host check in [`Backend/api/app.py`](Backend/api/app.py) can reject a request:
+
+| Status | Cause                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | `Host` is not in `ALLOWED_HOSTS`, or `Content-Length` is malformed                                                             |
+| `403`  | A state-changing request or WebSocket handshake carries an `Origin` that is not in `CORS_ORIGINS` and is not the server itself |
+| `411`  | The body is sent without `Content-Length`                                                                                      |
+| `413`  | The body is larger than `64` KiB                                                                                               |
 
 ### HTTP endpoints
 
-| Method   | Route                                       | Purpose                                                                 | Request data                                            | Success response                                 | Common errors                                                 |
-| -------- | ------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| `GET`    | `/health`                                   | Root readiness check used by the frontend boot gate                     | None                                                    | `{ "status": "ok", "ready": boolean }`           | `500` for unhandled errors                                    |
-| `GET`    | `/api/game/metadata`                        | Reads game title, description, initial narration, and character options | None                                                    | `GameMetadataResponse`                           | Falls back to defaults if seed metadata cannot be read        |
-| `POST`   | `/api/game/session`                         | Creates a new game session                                              | `CreateSessionRequest` JSON body                        | `SessionInfo`                                    | `422` validation error, `429` when max sessions reached       |
-| `GET`    | `/api/game/sessions`                        | Lists saved manual and auto sessions                                    | None                                                    | Array of `SaveInfo`                              | Empty array when no saved sessions exist                      |
-| `POST`   | `/api/game/load/{session_id}`               | Loads a saved session                                                   | Path `session_id`                                       | `SessionInfo`                                    | `404` if session is missing or corrupt                        |
-| `POST`   | `/api/game/save/{session_id}`               | Saves the current session manually                                      | Path `session_id`                                       | `{ "status": "saved" }`                          | `404` if session is not active                                |
-| `DELETE` | `/api/game/session/{session_id}`            | Destroys an active in memory session                                    | Path `session_id`                                       | `{ "status": "destroyed", "session_id": "..." }` | `404` if session is not active                                |
-| `GET`    | `/api/game/state/{session_id}`              | Returns complete game state for a session                               | Path `session_id`                                       | `GameStateResponse`                              | `404` if session is not active                                |
-| `POST`   | `/api/game/action/{session_id}`             | Processes player dialogue or command through the LLM pipeline           | `PlayerActionRequest` JSON body                         | `ActionResponse`                                 | `404` missing session, `422` invalid body, `500` engine error |
-| `GET`    | `/api/game/npcs/{session_id}`               | Lists NPCs, optionally only in the current location                     | Path `session_id`, query `location_only` default `true` | `NPCListResponse`                                | `404` if session is not active                                |
-| `POST`   | `/api/game/npc/{session_id}/{npc_id}`       | Switches the active NPC                                                 | Path `session_id`, `npc_id`                             | `{ "status": "switched", "npc": ... }`           | `404` missing NPC or session, `400` NPC not present or dead   |
-| `GET`    | `/api/game/location/{session_id}`           | Gets current location data                                              | Path `session_id`                                       | `LocationInfo`                                   | `404` missing session or location                             |
-| `GET`    | `/api/game/locations/{session_id}`          | Lists all locations in the world                                        | Path `session_id`                                       | Array of `LocationInfo`                          | `404` if session is not active                                |
-| `POST`   | `/api/game/move/{session_id}`               | Moves the player to a connected location                                | `MoveRequest` JSON body                                 | `GameStateResponse`                              | `404` missing session, `400` invalid travel                   |
-| `POST`   | `/api/game/clue/link/{session_id}`          | Links two clues                                                         | `LinkCluesRequest` JSON body                            | `GameStateResponse`                              | `404` missing session, `400` clue missing                     |
-| `GET`    | `/api/game/health`                          | Game API health check and LLM reachability probe                        | None                                                    | `HealthResponse`                                 | LLM reachability is false if the ping fails                   |
-| `POST`   | `/api/game/pickup/{session_id}/{object_id}` | Adds an object at the current location to the inventory                 | Path `session_id`, `object_id`                          | `GameStateResponse`                              | `404` missing session or object, `400` invalid pickup         |
-| `POST`   | `/api/game/drop/{session_id}/{object_id}`   | Drops an inventory object at the current location                       | Path `session_id`, `object_id`                          | `GameStateResponse`                              | `404` missing session, `400` object not in inventory          |
+| Method   | Route                                       | Purpose                                                                 | Request data                                            | Success response                                 | Common errors                                                                                       |
+| -------- | ------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `GET`    | `/health`                                   | Root readiness check used by the frontend boot gate                     | None                                                    | `{ "status": "ok", "ready": boolean }`           | `500` for unhandled errors                                                                          |
+| `GET`    | `/api/game/metadata`                        | Reads game title, description, initial narration, and character options | None                                                    | `GameMetadataResponse`                           | Falls back to defaults if seed metadata cannot be read                                              |
+| `POST`   | `/api/game/session`                         | Creates a new game session                                              | `CreateSessionRequest` JSON body                        | `SessionInfo`                                    | `422` validation error, `429` when max sessions reached                                             |
+| `GET`    | `/api/game/sessions`                        | Lists saved manual and auto sessions                                    | None                                                    | Array of `SaveInfo`                              | Empty array when no saved sessions exist                                                            |
+| `POST`   | `/api/game/load/{session_id}`               | Loads a saved session                                                   | Path `session_id`                                       | `SessionInfo`                                    | `404` if the save is missing, corrupt, or not a valid id, `429` when max sessions reached           |
+| `POST`   | `/api/game/save/{session_id}`               | Saves the current session manually                                      | Path `session_id`                                       | `{ "status": "saved" }`                          | `404` if session is not active                                                                      |
+| `DELETE` | `/api/game/session/{session_id}`            | Destroys an active in memory session                                    | Path `session_id`                                       | `{ "status": "destroyed", "session_id": "..." }` | `404` if session is not active                                                                      |
+| `GET`    | `/api/game/state/{session_id}`              | Returns complete game state for a session                               | Path `session_id`                                       | `GameStateResponse`                              | `404` if session is not active                                                                      |
+| `POST`   | `/api/game/action/{session_id}`             | Processes player dialogue or command through the LLM pipeline           | `PlayerActionRequest` JSON body                         | `ActionResponse`                                 | `404` missing session or NPC, `400` NPC not present or dead, `422` invalid body, `500` engine error |
+| `GET`    | `/api/game/npcs/{session_id}`               | Lists NPCs, optionally only in the current location                     | Path `session_id`, query `location_only` default `true` | `NPCListResponse`                                | `404` if session is not active                                                                      |
+| `POST`   | `/api/game/npc/{session_id}/{npc_id}`       | Switches the active NPC                                                 | Path `session_id`, `npc_id`                             | `{ "status": "switched", "npc": ... }`           | `404` missing NPC or session, `400` NPC not present or dead                                         |
+| `GET`    | `/api/game/location/{session_id}`           | Gets current location data                                              | Path `session_id`                                       | `LocationInfo`                                   | `404` missing session or location                                                                   |
+| `GET`    | `/api/game/locations/{session_id}`          | Lists all locations in the world                                        | Path `session_id`                                       | Array of `LocationInfo`                          | `404` if session is not active                                                                      |
+| `POST`   | `/api/game/move/{session_id}`               | Moves the player to a connected location                                | `MoveRequest` JSON body                                 | `GameStateResponse`                              | `404` missing session, `400` invalid travel                                                         |
+| `POST`   | `/api/game/clue/link/{session_id}`          | Links two clues                                                         | `LinkCluesRequest` JSON body                            | `GameStateResponse`                              | `404` missing session, `400` clue missing                                                           |
+| `GET`    | `/api/game/health`                          | Game API health check and LLM reachability probe                        | None                                                    | `HealthResponse`                                 | LLM reachability is false if the ping fails                                                         |
+| `POST`   | `/api/game/pickup/{session_id}/{object_id}` | Adds an object at the current location to the inventory                 | Path `session_id`, `object_id`                          | `GameStateResponse`                              | `404` missing session or object, `400` invalid pickup                                               |
+| `POST`   | `/api/game/drop/{session_id}/{object_id}`   | Drops an inventory object at the current location                       | Path `session_id`, `object_id`                          | `GameStateResponse`                              | `404` missing session, `400` object not in inventory                                                |
 
 ### Request models
 
@@ -529,7 +544,7 @@ All endpoints are unauthenticated in the current code.
 }
 ```
 
-Validation: `name`, `gender`, and `occupation` need at least `1` character; `age` must be `18` or more; `reset` is a boolean, default `false`.
+Validation: `name`, `gender`, and `occupation` must be `1` to `80` characters; `age` must be `18` to `120`; `reset` is a boolean, default `false`.
 
 `PlayerActionRequest`:
 
@@ -597,19 +612,21 @@ Incoming messages:
 { "type": "action", "payload": { "content": "Look around." } }
 ```
 
-Outgoing message types: `connected`, `pong`, `npc_response`, `state_update`, `npc_switched`, and `error`. If the session is missing, the server closes the WebSocket with code `4004`.
+Outgoing message types: `connected`, `pong`, `npc_response`, `state_update`, `npc_switched`, and `error`. Actions follow the same rules as `PlayerActionRequest`. A malformed message or invalid action gets an `error` message and the socket stays open. If the session is missing, the server accepts the socket and closes it with code `4004`, so that browsers can read the code. Messages over `64` KiB close the socket.
 
 ## Authentication and authorisation
 
-No authentication or authorisation is implemented. Any caller who can reach the backend can create sessions, send actions, load saves, list saves, and destroy active sessions. `SESSION_SECRET` is loaded but not used elsewhere. Do not expose this backend to an untrusted network without adding authentication and access control.
+No authentication or authorisation is implemented. Any caller who can reach the backend can create sessions, send actions, load saves, list saves, and destroy active sessions. The backend therefore listens on `127.0.0.1` only and rejects web pages from other origins. Do not expose it to an untrusted network without adding authentication and access control. The threat model is in [SECURITY.md](SECURITY.md).
 
 ## Input validation
 
-| Layer                       | Source                                                   | Behaviour                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API request validation      | [`Backend/api/schemas.py`](Backend/api/schemas.py)       | Pydantic validates body fields, minimum lengths, age, and action length                                                                                                                                                                                                                                                                                                                   |
-| Route level checks          | [`Backend/api/routes/`](Backend/api/routes/)             | Checks active sessions, NPC availability, location connectivity, object ownership, and clue existence                                                                                                                                                                                                                                                                                     |
-| LLM world update validation | [`Backend/game/validator.py`](Backend/game/validator.py) | Checks a turn's proposals in order against a running state. Rejects unknown or engine-only event types, non canonical entities, a second move, non-adjacent moves, pickups and drops away from the player, items the actor does not hold, more than 20 trust change per NPC per turn, spending beyond the opening balance, more than 50 currency gained per turn, and non-integer amounts |
+| Layer                       | Source                                                           | Behaviour                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request guard               | [`Backend/api/security.py`](Backend/api/security.py)             | Checks the origin of state-changing requests and sockets, and limits the body size                                                                                                                                                                                                                                                                                                        |
+| API request validation      | [`Backend/api/schemas.py`](Backend/api/schemas.py)               | Pydantic validates body fields, lengths, age, and action length, for REST and WebSocket actions                                                                                                                                                                                                                                                                                           |
+| Route level checks          | [`Backend/api/routes/`](Backend/api/routes/)                     | Checks active sessions, NPC availability, location connectivity, object ownership, and clue existence. State changes hold the session lock, so they cannot overlap a running turn                                                                                                                                                                                                         |
+| Save ids                    | [`Backend/session/save_files.py`](Backend/session/save_files.py) | Accepts only UUID session ids, so an id cannot name a path outside the save folder                                                                                                                                                                                                                                                                                                        |
+| LLM world update validation | [`Backend/game/validator.py`](Backend/game/validator.py)         | Checks a turn's proposals in order against a running state. Rejects unknown or engine-only event types, non canonical entities, a second move, non-adjacent moves, pickups and drops away from the player, items the actor does not hold, more than 20 trust change per NPC per turn, spending beyond the opening balance, more than 50 currency gained per turn, and non-integer amounts |
 
 The LLM must return a strict JSON object. The backend parses it and validates every proposed change before applying it. The limits live in [`Backend/config.py`](Backend/config.py) and the prompt states them from the same constants. The gaps the Review-02 evaluation found, and their fixes, are listed in [ARCHITECTURE.md](ARCHITECTURE.md#known-gaps-and-recommended-changes).
 
@@ -621,7 +638,8 @@ The LLM must return a strict JSON object. The backend parses it and validates ev
 - `GroqClient.generate()` retries only transient failures (rate limits, `5xx`, connection errors, and timeouts) with exponential backoff. Other failures, such as an invalid API key, fail at once as `LLMError`. The Groq SDK's own retries are turned off.
 - If the LLM reply is not a JSON object, the parse node uses the raw text as dialogue, commits no world change, and records `JSON parse failed`.
 - When a turn fails, the frontend removes the unanswered line, explains the failure, and puts the player's text back in the message box.
-- WebSocket invalid JSON returns an `error` message instead of closing the socket.
+- WebSocket messages that are not valid JSON objects or valid actions return an `error` message instead of closing the socket.
+- Pages whose request failed show what is missing and a `Try again` button.
 
 ## Logging
 
@@ -631,12 +649,13 @@ Backend logging is configured once in [Backend/log_config.py](Backend/log_config
 - Every line carries structured fields. The request ID (`req`) and session ID (`session`) are added from context, including inside the turn pipeline's worker thread.
 - Each response has an `X-Request-ID` header. A client-supplied `X-Request-ID` is reused.
 - `/health` and CORS preflight requests are logged at `DEBUG` only.
+- Control characters in logged values are escaped, so player input cannot forge a log line.
 - Each turn ends with one `turn complete` line giving the turn number, NPC, LLM milliseconds, memories retrieved, events committed, and proposals rejected.
 
 Text format (`LOG_FORMAT=text`, the default):
 
 ```text
-01:29:09.521 INFO    api.app              starting  host=0.0.0.0 port=8000 cors=http://localhost:8080
+01:29:09.521 INFO    api.app              starting  host=127.0.0.1 port=8000 cors=http://localhost:8080
 01:29:20.538 INFO    memory.embedder      embedding model loaded  model=sentence-transformers/all-MiniLM-L12-v2 ms=4499
 01:29:20.842 INFO    api.app              ready  url=http://localhost:8000 startup_ms=11328
 01:29:22.027 INFO    session.manager      session created  session=17ecceaa-... player="Ada Lovelace" req=9f6c8fa5
@@ -648,35 +667,39 @@ JSON format (`LOG_FORMAT=json`) writes the same fields as one object per line, w
 
 ## Testing and verification
 
-Checks run for this revision of the README (26 October 2026, Windows 11, Python 3.11.9, from a fresh `.venv` with NumPy 2.4.6, sentence-transformers 5.7.0, and websockets 17.3):
+Checks run for this revision of the README (22 December 2026, Windows 11, with LangGraph 1.3.5, langchain-core 1.9.6, NumPy 2.5.5, and sentence-transformers 5.7.0). The paper was not rebuilt, because no text in it changed:
 
-| Check          | Command                                             | Result                             |
-| -------------- | --------------------------------------------------- | ---------------------------------- |
-| Backend tests  | `python -m unittest discover -s tests` in `Backend` | Passed, `42` tests                 |
-| Frontend tests | `npm run test` in `Frontend`                        | Passed, `7` tests in `2` files     |
-| Frontend build | `npm run build` in `Frontend`                       | Passed, `2015` modules transformed |
-| Full pipeline  | `npm run check` at the root                         | Passed, all `9` checks             |
-| Paper          | `npm run paper` at the root                         | Passed, `6` PDFs with clean logs   |
+| Check            | Command                                                           | Result                                                            |
+| ---------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Backend tests    | `python -m unittest discover -s tests` in `Backend`               | Passed, `56` tests                                                |
+| Frontend tests   | `npm run test` in `Frontend`                                      | Passed, `12` tests in `4` files                                   |
+| Frontend build   | `npm run build` in `Frontend`                                     | Passed, `2028` modules transformed                                |
+| Full pipeline    | `npm run check` at the root                                       | Passed, all `9` checks                                            |
+| Browser tests    | `npm run e2e` at the root                                         | Passed, `10` runs. `2` are skipped by design, one per screen size |
+| Dependency audit | `npm audit` at the root and in `Frontend`, `pip-audit` on `.venv` | No known vulnerabilities                                          |
 
-`npm run check` from the repository root runs 9 steps: clone detection, backend format, backend tests, the notebook backend-bundle check, frontend format, typecheck, lint, tests, and build.
+`npm run check` from the repository root runs 9 steps: clone detection, backend format, backend tests, the notebook backend-bundle check, frontend format, typecheck, lint, tests, and build. GitHub Actions runs `npm run check` and then `npm run e2e` on every push to `main` and every pull request ([`.github/workflows/check.yml`](.github/workflows/check.yml)), and keeps the browser traces of a failed run.
 
 [`Backend/tests/test_state_integrity.py`](Backend/tests/test_state_integrity.py) holds the Review-03 tests: targeted currency-invariant cases; a seeded property test that commits 3,000 random multi-proposal turns and checks every invariant with a checker written independently of the validator; randomised crash points before and after event and snapshot writes, recovered through `recover_state` and through `SessionManager.load_session`; manual-save rewind; context packing; dialogue repair; and secret gating in the prompt.
 
 What the tests cover:
 
-| File                                                                                   | Tests | Covers                                                                                                    |
-| -------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
-| [`Backend/tests/test_api.py`](Backend/tests/test_api.py)                               | 7     | HTTP and WebSocket API with stubbed ML and LLM                                                            |
-| [`Backend/tests/test_architecture.py`](Backend/tests/test_architecture.py)             | 2     | Import boundaries between backend layers and graph side effects                                           |
-| [`Backend/tests/test_llm_client.py`](Backend/tests/test_llm_client.py)                 | 6     | Groq retry classification, error messages, and `extract_json`, including the rejection of non-object JSON |
-| [`Backend/tests/test_logging.py`](Backend/tests/test_logging.py)                       | 3     | Log formatters and request and session context                                                            |
-| [`Backend/tests/test_state_integrity.py`](Backend/tests/test_state_integrity.py)       | 24    | Validator invariants, crash recovery, context packing, dialogue repair, and secret gating                 |
-| [`Frontend/src/services/httpClient.test.ts`](Frontend/src/services/httpClient.test.ts) | 4     | The frontend HTTP client                                                                                  |
-| [`Frontend/src/stores/mappers.test.ts`](Frontend/src/stores/mappers.test.ts)           | 3     | Dialogue mapping from DTOs                                                                                |
+| File                                                                                                                                                | Tests | Covers                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`Backend/tests/test_api.py`](Backend/tests/test_api.py)                                                                                            | 7     | HTTP and WebSocket API with stubbed ML and LLM                                                                                                                   |
+| [`Backend/tests/test_architecture.py`](Backend/tests/test_architecture.py)                                                                          | 2     | Import boundaries between backend layers and graph side effects                                                                                                  |
+| [`Backend/tests/test_llm_client.py`](Backend/tests/test_llm_client.py)                                                                              | 6     | Groq retry classification, error messages, and `extract_json`, including the rejection of non-object JSON                                                        |
+| [`Backend/tests/test_logging.py`](Backend/tests/test_logging.py)                                                                                    | 3     | Log formatters and request and session context                                                                                                                   |
+| [`Backend/tests/test_state_integrity.py`](Backend/tests/test_state_integrity.py)                                                                    | 24    | Validator invariants, crash recovery, context packing, dialogue repair, and secret gating                                                                        |
+| [`Backend/tests/test_security.py`](Backend/tests/test_security.py)                                                                                  | 14    | Origin, host, body, and field limits, save ids, the open-session cap, action targets, malformed socket messages, turn and state-change locking, and log escaping |
+| [`Frontend/src/services/httpClient.test.ts`](Frontend/src/services/httpClient.test.ts)                                                              | 4     | The frontend HTTP client                                                                                                                                         |
+| [`Frontend/src/stores/mappers.test.ts`](Frontend/src/stores/mappers.test.ts)                                                                        | 3     | Dialogue mapping from DTOs                                                                                                                                       |
+| [`Frontend/src/stores/gameStore.test.ts`](Frontend/src/stores/gameStore.test.ts) and [`websocket.test.ts`](Frontend/src/services/websocket.test.ts) | 5     | State kept apart between games, purse notes, and socket replacement and reconnection                                                                             |
+| [`Frontend/e2e/game.spec.ts`](Frontend/e2e/game.spec.ts)                                                                                            | 6     | A full game with talk, trade, travel, save, and load. Failed turns, retry actions, keyboard use, focus, axe rules, and horizontal overflow on every screen       |
 
 Test coverage percentage: `Not measured in the current repository.`
 
-Real LLM turns are not exercised by the unit tests. They are exercised by the evaluation notebook, which runs the real turn graph against a served model.
+Real LLM turns are not exercised by the unit or browser tests. They are exercised by the evaluation notebook, which runs the real turn graph against a served model.
 
 ## Build process
 
@@ -684,13 +707,13 @@ Real LLM turns are not exercised by the unit tests. They are exercised by the ev
 npm run build
 ```
 
-The root command delegates to the `Frontend` build script. Output from the run on 25 October 2026 (unchanged since 8 October 2026):
+The root command delegates to the `Frontend` build script. Output from the run on 22 December 2026, without the font files. The browser downloads only the character sets a page needs:
 
-| Asset                            | Size        | Gzip size   |
-| -------------------------------- | ----------- | ----------- |
-| `dist/index.html`                | `1.39 kB`   | `0.61 kB`   |
-| `dist/assets/index-BGGWw3u0.css` | `23.57 kB`  | `6.06 kB`   |
-| `dist/assets/index-BHoVedeA.js`  | `408.08 kB` | `128.84 kB` |
+| Asset                     | Size        | Gzip size   |
+| ------------------------- | ----------- | ----------- |
+| `dist/index.html`         | `1.02 kB`   | `0.46 kB`   |
+| `dist/assets/index-*.css` | `33.02 kB`  | `7.48 kB`   |
+| `dist/assets/index-*.js`  | `423.01 kB` | `134.24 kB` |
 
 There is no separate backend build step; the backend runs directly through Python.
 
@@ -1591,9 +1614,10 @@ Annotation files: `recall_sheet.csv` (1,560 items: item, gold, reply, blank `cor
 
 ## Security considerations
 
-- Keep `GROQ_API_KEY` and `SESSION_SECRET` out of Git. `.env` and `.env.*` are ignored.
-- No authentication, authorisation, or rate limiting is implemented.
-- CORS is configurable through `CORS_ORIGINS`; keep it narrow outside local development.
+The threat model, controls, findings, and residual risks are in [SECURITY.md](SECURITY.md). In daily use:
+
+- Keep `GROQ_API_KEY` out of Git. `.env` and `.env.*` are ignored.
+- No authentication, authorisation, or rate limiting is implemented, so keep `API_HOST` on `127.0.0.1` and `CORS_ORIGINS` narrow.
 - Unhandled exception details are hidden by default. Use `DEBUG_ERRORS=true` only for local debugging.
 - Vite binds to `localhost` by default. Use `VITE_DEV_HOST` only when LAN access is intended.
 - Player input and LLM output are untrusted. World changes are validated before they are applied; in the final evaluation no probe or live output committed a state violation through the barrier, and it accepted none of 26,273 unlawful random proposals (see [ARCHITECTURE.md](ARCHITECTURE.md#known-gaps-and-recommended-changes)).
@@ -1618,7 +1642,6 @@ Configuration values from [Backend/config.py](Backend/config.py):
 | Memory prune threshold and keep ratio        | `1000` entries, `0.5`                                                                                              |
 | Max context characters                       | `16384`                                                                                                            |
 | Max concurrent sessions                      | `50`                                                                                                               |
-| WebSocket heartbeat                          | `30` seconds                                                                                                       |
 
 Measured in the evaluation (K2-Horizon-7B on 2 x T4, not the Groq endpoint):
 
@@ -1643,71 +1666,74 @@ Request throughput, memory use, and WebSocket capacity of the game server: `Not 
 - `GET /api/game/health` checks API status, LLM reachability, active session count, and readiness. It makes a real Groq call, so do not poll it often.
 - Backend logs include request latency, the request ID that matches the `X-Request-ID` header, and one `turn complete` line per turn with LLM time and rejected-proposal count.
 - Session data can be inspected under `Backend/data/sessions`. Back up `Backend/data` if save files matter.
-- Run `npm run check` before submitting changes, and `npm audit` after frontend dependency changes.
+- Run `npm run check` and `npm run e2e` before submitting changes, and `npm audit` after frontend dependency changes.
 - To refresh the evaluation, rerun the notebook on Kaggle, replace [`notebooks/outputs/`](notebooks/outputs/), and update the results here and in the research paper.
 
 ## Repository metrics
 
-| Metric                           | Value                                      | Source or command                                                                              |
-| -------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Tracked files                    | `233` in the working tree, 3 November 2026 | `git ls-files \| wc -l`                                                                        |
-| Backend tracked files            | `50`                                       | `git ls-files Backend \| wc -l`                                                                |
-| Frontend tracked files           | `68`                                       | `git ls-files Frontend \| wc -l`                                                               |
-| HTTP endpoints                   | `18`                                       | Route decorators in [`Backend/api`](Backend/api)                                               |
-| WebSocket endpoints              | `1`                                        | Same                                                                                           |
-| Event types                      | `14`                                       | [`Backend/schemas/events.py`](Backend/schemas/events.py)                                       |
-| Turn graph nodes                 | `9`                                        | [`Backend/graph/definition.py`](Backend/graph/definition.py)                                   |
-| Frontend route pages             | `8`                                        | [`Frontend/src/pages`](Frontend/src/pages)                                                     |
-| Frontend scripts                 | `11`                                       | [`Frontend/package.json`](Frontend/package.json)                                               |
-| Backend runtime dependency lines | `13`                                       | [`Backend/requirements.txt`](Backend/requirements.txt)                                         |
-| Backend tests                    | `42` in `5` files                          | `python -m unittest discover -s tests`                                                         |
-| Frontend tests                   | `7` in `2` files                           | `npm run test`                                                                                 |
-| Test coverage percentage         | `Not measured in the current repository.`  | No coverage tooling output                                                                     |
-| World W1                         | 8 locations, 4 NPCs, 4 objects, 7 rules    | [`Backend/game/world_seed.json`](Backend/game/world_seed.json)                                 |
-| Notebook cells                   | `151` (75 code)                            | [`notebooks/npc-memory-state-benchmark.ipynb`](notebooks/npc-memory-state-benchmark.ipynb)     |
-| Evaluation figures               | `15`                                       | [`notebooks/outputs/plots`](notebooks/outputs/plots)                                           |
-| Evaluation run time              | `9.66` hours                               | [`notebooks/outputs/metrics/run_manifest.json`](notebooks/outputs/metrics/run_manifest.json)   |
-| JS bundle gzip size              | `128.84 kB`                                | `npm run build`, 26 October 2026                                                               |
-| CSS bundle gzip size             | `6.06 kB`                                  | `npm run build`, 26 October 2026                                                               |
-| Default ports                    | backend `8000`, frontend `8080`            | [`Backend/config.py`](Backend/config.py), [`Frontend/vite.config.ts`](Frontend/vite.config.ts) |
+| Metric                           | Value                                     | Source or command                                                                              |
+| -------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Tracked files                    | `261`, 22 December 2026                   | `git ls-files \| wc -l`                                                                        |
+| Backend tracked files            | `53`                                      | `git ls-files Backend \| wc -l`                                                                |
+| Frontend tracked files           | `71`                                      | `git ls-files Frontend \| wc -l`                                                               |
+| HTTP endpoints                   | `18`                                      | Route decorators in [`Backend/api`](Backend/api)                                               |
+| WebSocket endpoints              | `1`                                       | Same                                                                                           |
+| Event types                      | `14`                                      | [`Backend/schemas/events.py`](Backend/schemas/events.py)                                       |
+| Turn graph nodes                 | `9`                                       | [`Backend/graph/definition.py`](Backend/graph/definition.py)                                   |
+| Frontend route pages             | `8`                                       | [`Frontend/src/pages`](Frontend/src/pages)                                                     |
+| Frontend scripts                 | `12`                                      | [`Frontend/package.json`](Frontend/package.json)                                               |
+| Backend runtime dependency lines | `13`                                      | [`Backend/requirements.txt`](Backend/requirements.txt)                                         |
+| Backend tests                    | `56` in `6` files                         | `python -m unittest discover -s tests`                                                         |
+| Frontend tests                   | `12` in `4` files                         | `npm run test`                                                                                 |
+| Browser tests                    | `6`, at `2` screen sizes                  | `npm run e2e`                                                                                  |
+| Test coverage percentage         | `Not measured in the current repository.` | No coverage tooling output                                                                     |
+| World W1                         | 8 locations, 4 NPCs, 4 objects, 7 rules   | [`Backend/game/world_seed.json`](Backend/game/world_seed.json)                                 |
+| Notebook cells                   | `151` (75 code)                           | [`notebooks/npc-memory-state-benchmark.ipynb`](notebooks/npc-memory-state-benchmark.ipynb)     |
+| Evaluation figures               | `15`                                      | [`notebooks/outputs/plots`](notebooks/outputs/plots)                                           |
+| Evaluation run time              | `9.66` hours                              | [`notebooks/outputs/metrics/run_manifest.json`](notebooks/outputs/metrics/run_manifest.json)   |
+| JS bundle gzip size              | `134.24 kB`                               | `npm run build`, 22 December 2026                                                              |
+| CSS bundle gzip size             | `7.48 kB`                                 | `npm run build`, 22 December 2026                                                              |
+| Default ports                    | backend `8000`, frontend `8080`           | [`Backend/config.py`](Backend/config.py), [`Frontend/vite.config.ts`](Frontend/vite.config.ts) |
 
 ## Troubleshooting
 
-| Problem                                                            | Likely cause                                                                                                                                                              | Diagnostic command                                                       | Resolution                                                                                              |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `npm run dev` reports a busy port                                  | Another process or earlier run holds the port                                                                                                                             | `netstat -ano`                                                           | Stop that process, then rerun `npm run dev`                                                             |
-| First setup run is slow                                            | PyTorch and other ML packages are downloaded and unpacked. The terminal prints a `Still ...` status line every 20 seconds                                                 | Read `.cache/pip-install.log`                                            | Let the setup finish. Later runs reuse the repository-local caches                                      |
-| Setup was interrupted with `Ctrl+C`                                | pip was stopped before it finished                                                                                                                                        | The `Setup interrupted` message                                          | Run the same command again. It resumes from the cached downloads                                        |
-| pip prints `This is taking longer than usual`                      | Two requirements conflict, so pip backtracks through many old versions. A former `websockets<14` pin did this with `langsmith`, which needs `websockets>=15`              | `grep "looking at multiple versions" .cache/pip-install.log`             | Remove or widen the conflicting cap in `Backend/requirements.txt`                                       |
-| A VS Code terminal does not show `(.venv)`                         | The terminal was opened before `.venv` existed, or with a profile other than `PowerShell (.venv)`                                                                         | `$env:VIRTUAL_ENV` is empty                                              | Open a new terminal after `npm run dev` finishes setup, or run `.\.venv\Scripts\Activate.ps1`           |
-| Backend import or package error                                    | Backend dependencies not installed in `.venv`                                                                                                                             | `.venv/Scripts/python.exe -m pip show fastapi`                           | Rerun `npm run dev`; setup reinstalls a broken `.venv`                                                  |
-| Frontend loading screen does not proceed                           | Backend health endpoint not ready                                                                                                                                         | `Invoke-RestMethod http://127.0.0.1:8000/health`                         | Start the backend and wait for shared resources to load                                                 |
-| Groq generation fails                                              | Missing or invalid API key                                                                                                                                                | Check `Backend/.env`                                                     | Set `GROQ_API_KEY` in `Backend/.env` and restart                                                        |
-| Session creation returns `422`                                     | Invalid request body                                                                                                                                                      | Check the browser network response                                       | Provide all required fields and use age `18` or higher                                                  |
-| Travel returns `400`                                               | Target location is not connected                                                                                                                                          | `Invoke-RestMethod http://127.0.0.1:8000/api/game/state/<session_id>`    | Travel only to a location listed in `connected_to`                                                      |
-| A loaded manual save drops later turns                             | Loading a manual save rewinds the event log to that save                                                                                                                  | Compare the save's turn with the last event in `events.db`               | Expected behaviour; load the auto save to continue from the latest turn                                 |
-| `npm run check` fails at Notebook backend                          | `Backend/` changed after the notebook bundle was generated                                                                                                                | `.venv/Scripts/python scripts/notebook_bundle.py --check`                | Run `.venv/Scripts/python scripts/notebook_bundle.py`, then commit the notebook                         |
-| `npm run check` fails                                              | One validation step failed                                                                                                                                                | Read the first failed step in the output                                 | Fix that step locally, then rerun `npm run check`                                                       |
-| Notebook stops at the hardware check                               | Kaggle accelerator is not GPU T4 x2                                                                                                                                       | The cell's assertion message                                             | Set Accelerator to GPU T4 x2 and rerun                                                                  |
-| Notebook fails to install or download                              | Kaggle internet is off                                                                                                                                                    | The error in section 1.5 or `logs/vllm_install.log`                      | Turn Internet on in the notebook settings                                                               |
-| Self-test fails with `module 'langchain' has no attribute 'debug'` | Kaggle's `langchain` 1.x is importable; `langchain-core` 0.3 reads its removed `langchain.debug` on every graph turn                                                      | `logs/pip_kernel.log` and the section 1.5 output                         | Section 1.5 uninstalls `langchain`; rerun the notebook from the top                                     |
-| A vLLM server never becomes healthy                                | Engine start-up failure on the T4s                                                                                                                                        | `logs/vllm_<tag>_<port>.log`                                             | The launcher retries with safer flags; read the last attempt's log tail                                 |
-| `run.log` is silent for a long stage                               | A notebook copy older than the post-run fixes logs progress only when an item completes (or, older still, only through tqdm bars, which a saved Kaggle log does not show) | Compare the cell with section 1.3's `progress` class                     | Use the committed notebook; every open bar logs count, rate, and ETA every 60 s from a heartbeat thread |
-| Table 1 says `not measured (deadline)` for a latency               | The single-stream latency stage ran out of its reserve before reaching that condition                                                                                     | `engine_stats.primary.skipped` in `run_manifest.json`                    | Raise `LATENCY_RESERVE_MIN` in the configuration cell                                                   |
-| Images in this README do not show                                  | [`notebooks/outputs/`](notebooks/outputs/) not extracted or not committed                                                                                                 | Check that [`notebooks/outputs/plots/`](notebooks/outputs/plots/) exists | Extract `outputs.zip` into [`notebooks/outputs/`](notebooks/outputs/)                                   |
+| Problem                                                            | Likely cause                                                                                                                                                              | Diagnostic command                                                       | Resolution                                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` reports a busy port                                  | Another process or earlier run holds the port                                                                                                                             | `netstat -ano`                                                           | Stop that process, then rerun `npm run dev`                                                                                                   |
+| First setup run is slow                                            | PyTorch and other ML packages are downloaded and unpacked. The terminal prints a `Still ...` status line every 20 seconds                                                 | Read `.cache/pip-install.log`                                            | Let the setup finish. Later runs reuse the repository-local caches                                                                            |
+| Setup was interrupted with `Ctrl+C`                                | pip was stopped before it finished                                                                                                                                        | The `Setup interrupted` message                                          | Run the same command again. It resumes from the cached downloads                                                                              |
+| pip prints `This is taking longer than usual`                      | Two requirements conflict, so pip backtracks through many old versions. A former `websockets<14` pin did this with `langsmith`, which needs `websockets>=15`              | `grep "looking at multiple versions" .cache/pip-install.log`             | Remove or widen the conflicting cap in `Backend/requirements.txt`                                                                             |
+| A VS Code terminal does not show `(.venv)`                         | The terminal was opened before `.venv` existed, or with a profile other than `PowerShell (.venv)`                                                                         | `$env:VIRTUAL_ENV` is empty                                              | Open a new terminal after `npm run dev` finishes setup, or run `.\.venv\Scripts\Activate.ps1`                                                 |
+| Backend import or package error                                    | Backend dependencies not installed in `.venv`                                                                                                                             | `.venv/Scripts/python.exe -m pip show fastapi`                           | Rerun `npm run dev`; setup reinstalls a broken `.venv`                                                                                        |
+| Frontend loading screen does not proceed                           | Backend health endpoint not ready                                                                                                                                         | `Invoke-RestMethod http://127.0.0.1:8000/health`                         | Start the backend and wait for shared resources to load                                                                                       |
+| Groq generation fails                                              | Missing or invalid API key                                                                                                                                                | Check `Backend/.env`                                                     | Set `GROQ_API_KEY` in `Backend/.env` and restart                                                                                              |
+| Session creation returns `422`                                     | Invalid request body                                                                                                                                                      | Check the browser network response                                       | Provide all required fields, at most `80` characters each, and an age from `18` to `120`                                                      |
+| Travel returns `400`                                               | Target location is not connected                                                                                                                                          | `Invoke-RestMethod http://127.0.0.1:8000/api/game/state/<session_id>`    | Travel only to a location listed in `connected_to`                                                                                            |
+| Every request returns `400` with `Invalid host header`             | The backend is reached through a name that is not in `ALLOWED_HOSTS`                                                                                                      | Compare the address in use with `ALLOWED_HOSTS`                          | Add the host name to `ALLOWED_HOSTS` in `Backend/.env` and restart                                                                            |
+| Actions return `403` with `Origin not allowed`                     | The page is served from an origin that is not in `CORS_ORIGINS`                                                                                                           | Read the `request rejected` line in the backend log                      | Add the page's origin to `CORS_ORIGINS` in `Backend/.env` and restart                                                                         |
+| A loaded manual save drops later turns                             | Loading a manual save rewinds the event log to that save                                                                                                                  | Compare the save's turn with the last event in `events.db`               | Expected behaviour; load the auto save to continue from the latest turn                                                                       |
+| `npm run check` fails at Notebook backend                          | An engine package (`schemas`, `core`, `game`, `memory`, `llm`, `graph`) or a limit in `config.py` differs from the evaluated commit                                       | `.venv/Scripts/python scripts/notebook_bundle.py --check`                | Revert the change, or commit it, set `EVALUATED_COMMIT` in `scripts/notebook_bundle.py`, rewrite the bundle, and rerun the notebook on Kaggle |
+| `npm run check` fails                                              | One validation step failed                                                                                                                                                | Read the first failed step in the output                                 | Fix that step locally, then rerun `npm run check`                                                                                             |
+| Notebook stops at the hardware check                               | Kaggle accelerator is not GPU T4 x2                                                                                                                                       | The cell's assertion message                                             | Set Accelerator to GPU T4 x2 and rerun                                                                                                        |
+| Notebook fails to install or download                              | Kaggle internet is off                                                                                                                                                    | The error in section 1.5 or `logs/vllm_install.log`                      | Turn Internet on in the notebook settings                                                                                                     |
+| Self-test fails with `module 'langchain' has no attribute 'debug'` | Kaggle's `langchain` 1.x is importable; `langchain-core` 0.3 reads its removed `langchain.debug` on every graph turn                                                      | `logs/pip_kernel.log` and the section 1.5 output                         | Section 1.5 uninstalls `langchain`; rerun the notebook from the top                                                                           |
+| A vLLM server never becomes healthy                                | Engine start-up failure on the T4s                                                                                                                                        | `logs/vllm_<tag>_<port>.log`                                             | The launcher retries with safer flags; read the last attempt's log tail                                                                       |
+| `run.log` is silent for a long stage                               | A notebook copy older than the post-run fixes logs progress only when an item completes (or, older still, only through tqdm bars, which a saved Kaggle log does not show) | Compare the cell with section 1.3's `progress` class                     | Use the committed notebook; every open bar logs count, rate, and ETA every 60 s from a heartbeat thread                                       |
+| Table 1 says `not measured (deadline)` for a latency               | The single-stream latency stage ran out of its reserve before reaching that condition                                                                                     | `engine_stats.primary.skipped` in `run_manifest.json`                    | Raise `LATENCY_RESERVE_MIN` in the configuration cell                                                                                         |
+| Images in this README do not show                                  | [`notebooks/outputs/`](notebooks/outputs/) not extracted or not committed                                                                                                 | Check that [`notebooks/outputs/plots/`](notebooks/outputs/plots/) exists | Extract `outputs.zip` into [`notebooks/outputs/`](notebooks/outputs/)                                                                         |
 
 ## Known limitations
 
 - No authentication, authorisation, or rate limiting.
 - Backend API tests stub the embedder, Groq client, and LangGraph pipeline; real LLM turns are tested only by the evaluation notebook.
-- Frontend tests cover the HTTP client and dialogue mapping, not route rendering or WebSocket flows.
+- Browser tests run in Chromium only, with a scripted model.
+- The engine packages are frozen at the evaluated commit, so two defects found later remain: the world seed's opening text says "Gareth Ironhead" while the NPC is Gareth Ironhand, and a malformed id in a model reply can fail a whole turn instead of being rejected on its own (see [SECURITY.md](SECURITY.md#residual-risks-and-required-actions)).
 - The defects found by the Review-02 evaluation are fixed in the code (see [ARCHITECTURE.md](ARCHITECTURE.md#known-gaps-and-recommended-changes)). The final run confirmed the currency and recovery fixes; no run found that rewriting a rejected reply changes the judge's verdict on that turn.
 - The validator checks structure, not plausibility: a lawful-sized trust change with no reason in the dialogue still passes.
 - The validator accepts only canonical ids, and the model often names entities by display name, so lawful requests are rejected (20.0% of lawful-by-intent probe twins, 63.7% of lawful-by-intent live proposals in the final run). A canonicaliser removed these rejections offline but is not in the shipped engine.
 - Dialogue repair costs one extra LLM call on each turn with a rejected proposal.
 - The final evaluation used ladder level 5 of 12, self-hosted models rather than the game's Groq model, and automatic scoring. Human ratings need two raters to fill the exported sheets.
 - At an equal budget, flat vector memory recalled more than the scoped dual-tier memory (69.3% against 63.7% at age 20 or more), and the buffer lowers recall at short fact ages because it also carries the distractor.
-- `SESSION_SECRET` is loaded but not used.
 
 ## Contribution guidelines
 
@@ -1717,6 +1743,7 @@ Request throughput, memory use, and WebSocket capacity of the game server: `Not 
 
    ```bash
    npm run check
+   npm run e2e
    ```
 
 4. Document new environment variables, endpoints, scripts, and data files in this README.
@@ -1755,5 +1782,6 @@ No support channel or maintainer contact is specified in the repository.
 | [ARCHITECTURE.md](ARCHITECTURE.md)                   | How is the code organised, and why?                        |
 | [DESIGN.md](DESIGN.md)                               | How does the UI look and behave?                           |
 | [RESEARCH.md](RESEARCH.md)                           | What was evaluated before each research or venue decision? |
+| [SECURITY.md](SECURITY.md)                           | How is the game protected, and what is still at risk?      |
 | [docs/human-evaluation.md](docs/human-evaluation.md) | How do raters fill the blinded annotation sheets?          |
 | [docs/paper/main.pdf](docs/paper/main.pdf)           | What did the evaluation find?                              |

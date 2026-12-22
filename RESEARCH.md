@@ -1,7 +1,21 @@
 # Research Notes
 
 Purpose: dated evidence behind the paper's literature, venue, and dependency decisions. Read when: choosing or revisiting a library, reference, venue, or approach.
-Last verified: 2026-11-17.
+Last verified: 2026-12-22.
+
+## Dependency upgrades and browser tests (2026-12-22)
+
+**Brief.** Remove the known vulnerabilities in the dependencies and add end-to-end tests, without changing the evaluated engine or dropping Node 20.
+
+**Findings.**
+
+- `npm audit` reported 27 vulnerabilities in `Frontend` and 1 at the root. `pip-audit` reported 20 findings in `.venv`. After the upgrades both report none.
+- LangGraph 1.x runs the existing turn graph unchanged: the backend tests and the browser tests pass on 1.3.5. The notebook keeps its own pins (LangGraph 0.6.11), so the published results are not affected.
+- Vitest 5 would drop the Node 20 range that `Frontend/package.json` supports, so Vitest 4 is used.
+
+**Decision.** Adopt LangGraph 1.x, langchain-core 1.x, React Router 7, and Vitest 4. Adopt Playwright with axe-core for browser tests, because one tool covers the built app, phone emulation, keyboard input, and accessibility rules. Adopt Fontsource packages in place of Google Fonts.
+
+**Sources.** `npm audit` and `pip-audit` runs of 2026-12-22, package manifests, and local test runs. Two-worker and three-worker timings come from the backend's request log on the same day.
 
 ## Final submission revision of the paper (checked 2026-11-17)
 

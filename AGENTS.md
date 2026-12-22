@@ -1,23 +1,25 @@
 # Agent Guide
 
 Purpose: rules and commands every agent task in this repository needs. Read when: always.
-Last verified: 2026-11-17.
+Last verified: 2026-12-22.
 
 ## Commands
 
 - Setup and run both services: `npm run dev` (repository root). The first run installs everything into `.venv`, `node_modules`, and `.cache`.
-- All checks (CI equivalent): `npm run check`.
+- All checks: `npm run check`. Browser tests: `npm run e2e` (needs ports 8000 and 8080 free, no API key). CI runs both.
 - Backend tests, all: `cd Backend && ../.venv/Scripts/python.exe -m unittest discover -s tests` (POSIX: `../.venv/bin/python`).
 - Backend tests, one file: `cd Backend && ../.venv/Scripts/python.exe -m unittest tests.test_state_integrity`.
 - Backend format: `cd Backend && ../.venv/Scripts/python.exe -m black .`
 - Frontend: `npm --prefix Frontend run format`, `typecheck`, `lint`, `test`, `build`.
-- Notebook backend bundle: `.venv/Scripts/python.exe scripts/notebook_bundle.py` (rewrite) or `--check`.
+- Notebook backend bundle: `.venv/Scripts/python.exe scripts/notebook_bundle.py --check`. Without `--check` it rewrites the notebook from `EVALUATED_COMMIT`.
 - Paper, all six PDFs (manuscript, supplement, variants): `npm run paper`.
 - Journal upload packages (anonymised LaTeX zips, title page, conflict of interest) into the Git-ignored `submission/`: `.venv/Scripts/python.exe scripts/paper_submission.py`.
 
 ## Conventions
 
 - Every world change is an event in `Backend/schemas/events.py`, applied by `Backend/core/reducer.py`, after `Backend/game/validator.py` accepts it.
+- The engine packages (`Backend/schemas`, `core`, `game`, `memory`, `llm`, `graph`) are frozen at the evaluated commit. Change them only as part of a new evaluation run.
+- A route that changes a session takes it from `get_locked_session` in `Backend/api/dependencies.py`.
 - Layer rules are in `ARCHITECTURE.md` and enforced by `Backend/tests/test_architecture.py`.
 - Validator limits live in `Backend/config.py`. The prompt reads the same constants.
 - Launcher code is Node ESM in `scripts/`. Shared setup lives in `scripts/lib/workspace.mjs`.
@@ -30,7 +32,7 @@ Last verified: 2026-11-17.
 
 ## Gotchas
 
-- **`npm run check` fails at Notebook backend**: `Backend/` changed after the notebook bundle was written. Run `scripts/notebook_bundle.py`, then commit the notebook.
+- **`npm run check` fails at Notebook backend**: an engine package or a limit in `Backend/config.py` differs from the evaluated commit. Revert it. For a new evaluation, follow `ARCHITECTURE.md` (Evaluation harness).
 - **First setup takes minutes**: PyTorch downloads and unpacks into `.venv`. The `Still ...` lines show progress. pip's log is `.cache/pip-install.log`.
 - **pip backtracks (`This is taking longer than usual`)**: a version cap in `Backend/requirements.txt` conflicts with a transitive dependency. Widen the cap. Do not re-add a `websockets` pin, because `uvicorn[standard]` owns it.
 - **Never run the notebook locally**: it needs Kaggle GPU T4 x2. Refresh `notebooks/outputs/` from a Kaggle run.
@@ -45,4 +47,5 @@ Last verified: 2026-11-17.
 - `ARCHITECTURE.md`: module map, dependency rules, decisions, growth signals.
 - `DESIGN.md`: UI tokens, components, and patterns.
 - `RESEARCH.md`: dated research behind references, venue, and dependencies.
+- `SECURITY.md`: threat model, controls, findings, and residual risks.
 - `docs/human-evaluation.md`: the rating protocol for the annotation sheets.
