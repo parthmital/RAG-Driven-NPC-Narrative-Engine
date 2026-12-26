@@ -5,16 +5,20 @@ import { cn } from "@/lib/utils";
 export function EmptyState({
 	icon,
 	title,
+	pageTitle = false,
 	children,
 	action,
 	className,
 }: {
 	icon: ReactNode;
 	title: string;
+	/** The empty state is the whole page, so its title is the page heading. */
+	pageTitle?: boolean;
 	children?: ReactNode;
 	action?: ReactNode;
 	className?: string;
 }) {
+	const Title = pageTitle ? "h1" : "p";
 	return (
 		<div
 			className={cn(
@@ -22,8 +26,8 @@ export function EmptyState({
 				className,
 			)}
 		>
-			<span className="text-faint [&>svg]:size-7">{icon}</span>
-			<p className="font-display text-title">{title}</p>
+			<span className="text-faint [&>svg]:size-8">{icon}</span>
+			<Title className="font-display text-headline">{title}</Title>
 			{children && <p className="max-w-sm text-body text-muted">{children}</p>}
 			{action && <div className="mt-2">{action}</div>}
 		</div>
@@ -43,11 +47,11 @@ export function SectionLabel({
 	return (
 		<h3
 			id={id}
-			className="flex items-center gap-2 font-ui text-label font-semibold text-muted"
+			className="flex items-center gap-2 font-display text-body font-semibold text-gilt"
 		>
 			{children}
 			{count !== undefined && (
-				<span className="rounded-full bg-raised px-2 text-caption tabular-nums text-faint">
+				<span className="font-ui text-label font-normal tabular-nums text-faint">
 					{count}
 				</span>
 			)}

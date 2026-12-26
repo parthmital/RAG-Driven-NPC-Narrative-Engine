@@ -34,7 +34,7 @@
 		"violating turns, barrier_v1": 1485
 	},
 	"backend_bundle_sha256": "84a4c1ced3978293d3d16e1d66de17fdecb803c1da56c68f06bb0c56654d6785",
-	"legacy_commit": "0ea345fe140b359d7e82e77ffb2fdfa74caf0e7c",
+	"legacy_commit": "withheld-for-review",
 	"hardware": {
 		"gpus": [
 			{
@@ -75,7 +75,7 @@
 	"vllm_env": "0.30.0 2.13.0+cu132",
 	"config": {
 		"REPO_URL": "https://anonymous.4open.science/r/RAG-Driven-NPC-Narrative-Engine",
-		"LEGACY_COMMIT": "0ea345fe140b359d7e82e77ffb2fdfa74caf0e7c",
+		"LEGACY_COMMIT": "withheld-for-review",
 		"KERNEL_PACKAGES": [
 			"faiss-cpu==1.15.1",
 			"langgraph==0.6.11",
@@ -777,5 +777,19 @@
 		"Second backbone: run on ['W1', 'W2a', 'W3', 'W4-32'] at ladder level 2. Independent families: {'qwen2.5-7b': \"run on ['W1', 'W2a', 'W3', 'W4-32'] (horizon 100, ladder level 2)\", 'phi4-mini': \"run on ['W1', 'W2a', 'W3', 'W4-32'] (horizon 100, ladder level 2)\"}."
 	],
 	"total_hours": 9.66,
-	"failures": []
+	"failures": [],
+	"corrections": [
+		{
+			"date": "2026-12-26",
+			"change": "Recall@6 and MRR@6 score a gold memory ranked below 6 as zero; the run gave such ranks credit",
+			"method": "analysis cells re-executed on a CPU from the released predictions by scripts/paper_reanalysis.py; no model output changed",
+			"updated": [
+				"metrics/table1_main_comparison.csv",
+				"metrics/secondary_metrics_recall.csv",
+				"metrics/hypothesis_tests.csv",
+				"metrics/article_tables.md",
+				"plots/04_retrieval_quality.png"
+			]
+		}
+	]
 }

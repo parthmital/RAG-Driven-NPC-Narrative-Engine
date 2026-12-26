@@ -1,0 +1,7 @@
+measure,value
+"live turns, full engine",546.0
+live turns with a repair call (%),11.2
+"repair prompt tokens, mean (probes)",290.0
+"repair output tokens, mean (probes)",122.0
+"turn prompt tokens, full engine, mean",1281.0
+"turn prompt tokens, same memory without barrier, mean",1399.0

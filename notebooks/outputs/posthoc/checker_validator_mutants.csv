@@ -1,0 +1,18 @@
+weakened check,turns,violating turns reported,invariants reported
+none (corrected validator),2290,0,
+adjacency not checked,2290,137,O3 137
+several moves per turn,2290,70,O3 70
+trust limit one too high,2290,152,O6 152
+trust limit per proposal,2290,82,O6 82
+object location not checked,2290,31,O4 31
+receiver may be absent,2290,14,O5 14
+taking after a move,2290,31,O4 31
+taking a carried object again,2290,0,
+dropping elsewhere,2290,41,O5 41
+dropping an object not carried,2290,31,O5 31
+dropping an object another character holds,2290,9,O5 9
+character moves not checked,2290,70,O5 70
+balance not checked,2290,140,O7 140
+spending against the running balance only,2290,70,O7 70
+currency cap one too high,2290,140,O8 140
+currency cap per proposal,2290,140,O8 140

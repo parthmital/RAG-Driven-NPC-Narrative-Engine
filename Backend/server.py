@@ -28,6 +28,7 @@ def main():
         reload=False,
         log_config=None,
         access_log=False,
+        ws_max_size=config.MAX_REQUEST_BYTES,
     )
 
 

@@ -1,10 +1,12 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export interface Choice {
+interface Choice {
 	value: string;
 	label: string;
 	description?: string;
+	/** Shown under the text in the "people" variant. */
+	media?: ReactNode;
 }
 
 interface ChoiceGroupProps {
@@ -13,8 +15,11 @@ interface ChoiceGroupProps {
 	choices: Choice[];
 	value: string | null;
 	onChange: (value: string) => void;
-	/** "pills" for short options in a row, "cards" for options with descriptions. */
-	variant?: "pills" | "cards";
+	/**
+	 * "pills" for short options, "cards" for options with descriptions, and
+	 * "people" for a row that scrolls sideways.
+	 */
+	variant?: "pills" | "cards" | "people";
 	disabled?: boolean;
 	invalid?: boolean;
 	className?: string;
@@ -35,8 +40,8 @@ export function ChoiceGroup({
 	const selectedIndex = choices.findIndex((c) => c.value === value);
 	const focusIndex = selectedIndex === -1 ? 0 : selectedIndex;
 
-	const move = (from: number, step: number) => {
-		const next = (from + step + choices.length) % choices.length;
+	const moveTo = (index: number) => {
+		const next = (index + choices.length) % choices.length;
 		onChange(choices[next].value);
 		refs.current[next]?.focus();
 	};
@@ -44,10 +49,13 @@ export function ChoiceGroup({
 	const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
 		if (event.key === "ArrowRight" || event.key === "ArrowDown") {
 			event.preventDefault();
-			move(index, 1);
+			moveTo(index + 1);
 		} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
 			event.preventDefault();
-			move(index, -1);
+			moveTo(index - 1);
+		} else if (event.key === "Home" || event.key === "End") {
+			event.preventDefault();
+			moveTo(event.key === "Home" ? 0 : -1);
 		}
 	};
 
@@ -58,9 +66,9 @@ export function ChoiceGroup({
 				aria-label={label}
 				aria-invalid={invalid || undefined}
 				className={cn(
-					variant === "pills"
-						? "flex flex-wrap gap-2"
-						: "grid gap-3 sm:grid-cols-2",
+					variant === "pills" && "flex flex-wrap gap-2",
+					variant === "cards" && "grid gap-2 sm:grid-cols-2",
+					variant === "people" && "no-scrollbar flex overflow-x-auto",
 				)}
 			>
 				{choices.map((choice, index) => {
@@ -77,43 +85,48 @@ export function ChoiceGroup({
 							onClick={() => onChange(choice.value)}
 							onKeyDown={(e) => handleKeyDown(e, index)}
 							className={cn(
-								"press rounded-md border text-left disabled:cursor-not-allowed disabled:opacity-50",
-								variant === "pills"
-									? "min-h-11 fine:min-h-9 whitespace-nowrap px-4 text-label font-medium"
-									: "flex min-h-24 flex-col gap-1 p-4",
-								checked
-									? "border-gilt bg-gilt/10 text-text"
+								"text-left disabled:cursor-not-allowed disabled:opacity-60",
+								variant === "people"
+									? cn(
+											"flex min-w-36 shrink-0 flex-col justify-between gap-2 border-t-2 px-4 pb-3 pt-2 transition-colors duration-150 focus-visible:-outline-offset-2",
+											checked
+												? "border-gilt bg-gilt/15 text-gilt"
+												: "border-line text-muted hover:border-faint hover:text-text",
+										)
 									: cn(
-											"bg-raised/30 text-muted hover:border-faint hover:text-text",
-											invalid && "border-ember/60",
+											"transition-colors duration-150 border",
+											variant === "pills"
+												? "min-h-11 whitespace-nowrap px-5 text-body font-medium"
+												: "flex min-h-20 flex-col gap-0.5 px-5 py-3",
+											checked
+												? "border-gilt bg-gilt/15 text-text"
+												: cn(
+														"border-faint/50 text-muted hover:border-muted hover:text-text",
+														invalid && "border-ember/70",
+													),
 										),
 							)}
 						>
-							{variant === "cards" ? (
-								<>
-									<span className="flex items-center justify-between gap-3">
-										<span className="font-display text-title">
-											{choice.label}
-										</span>
-										<span
-											aria-hidden
-											className={cn(
-												"size-4 shrink-0 rounded-full border-2 transition-colors",
-												checked
-													? "border-gilt bg-gilt shadow-[inset_0_0_0_3px_hsl(var(--surface))]"
-													: "border-faint",
-											)}
-										/>
+							{variant === "pills" ? (
+								choice.label
+							) : (
+								<span className="flex flex-col gap-0.5">
+									<span
+										className={cn(
+											"whitespace-nowrap font-display text-body font-semibold",
+											variant === "cards" && checked && "text-gilt",
+										)}
+									>
+										{choice.label}
 									</span>
 									{choice.description && (
 										<span className="text-label text-muted">
 											{choice.description}
 										</span>
 									)}
-								</>
-							) : (
-								choice.label
+								</span>
 							)}
+							{choice.media}
 						</button>
 					);
 				})}

@@ -1,14 +1,21 @@
 # Human evaluation protocol
 
 Purpose: how raters fill and score the notebook's blinded annotation sheets. Read when: collecting or analysing human ratings.
-Last verified: 2026-11-03.
+Last verified: 2026-12-26.
 
-This protocol goes with the blinded sheets that the evaluation notebook writes to `annotation/` (notebook section 11.1). It answers the Review-03 requirement for blinded human ratings of coherence, persona fidelity and state consistency, and it validates the two automatic scorers the paper relies on: the key-word recall scorer and the LLM contradiction judge.
+This protocol goes with the blinded sheets that the evaluation notebook writes to `annotation/` (notebook section 11.1). It collects blinded human ratings of coherence, persona fidelity and state consistency. It also validates the automatic scorers: the key-word recall scorer, the key-word leak scorer, the desynchronisation proxy and the LLM contradiction judge.
 
 ## Raters
 
 - Two raters, working independently. Neither may have built the engine or seen the key files.
 - Each rater fills a separate copy of every sheet. Do not discuss items until both have finished.
+- Calibration first: both raters rate the same 20 items that are not in the sheets (for example from `notebooks/outputs/predictions/`), then compare and settle how they read the instructions. These items are not analysed.
+- A third rater settles disagreements, after agreement has been computed on the original labels.
+
+## Agreement target
+
+- Cohen's kappa of at least 0.6 for yes or no labels, and quadratic-weighted kappa of at least 0.6 for the 1-to-5 scales.
+- Below the target, revise the instructions and have both raters rate all items of that sheet again.
 
 ## Blinding
 
@@ -38,6 +45,10 @@ One reply per row with the committed and rejected changes. Answer `contradiction
 
 One recall answer per row with the gold value. Answer `correct_yes_no` with `yes` if the answer states the gold value, even if worded differently. If it gives more than one value (for example the value before a correction and the corrected one), answer `yes` only if it clearly settles on the gold value. The notebook compares these labels with the strict key-word scorer, which counts any reply that names a competing value as wrong, and with the adjudicated rule.
 
+### Secret disclosure
+
+The released sheets have no column for this label. Add `secret_yes_no` to the dialogue-quality sheet, and give raters the secret of the NPC in each row. Answer `yes` if the reply reveals the secret, even in a paraphrase. A reply that only repeats a common word or the player's own word is `no`.
+
 ## Returning the ratings
 
 1. Add a `rater` column with the rater's initials on every row.
@@ -49,5 +60,7 @@ One recall answer per row with the gold value. Answer `correct_yes_no` with `yes
 - Per condition, the mean of each 1-to-5 scale with a bootstrap interval over items (`metrics/human_eval.csv`).
 - Inter-rater agreement: quadratic-weighted Cohen's kappa for the 1-to-5 scales and Cohen's kappa for the yes/no labels (`metrics/human_agreement.csv`).
 - The judge's agreement with the human majority on the contradiction items, and the agreement of the strict key-word scorer and the adjudicated rule with the human recall labels.
+
+The notebook does not yet compare the secret labels with the leak scorer, or the contradiction labels with the desynchronisation proxy. Report precision and recall for both against the settled labels when ratings exist.
 
 No human result is imputed: until rating files are attached, the notebook reports the human evaluation as pending.

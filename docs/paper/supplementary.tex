@@ -1,8 +1,10 @@
-% Supplementary material for main.tex: algorithms, dataset, run configuration and audit,
-% and every secondary result. Sections, tables, figures, equations and algorithms are numbered
-% with an S prefix. A label with the M- prefix points into the manuscript through xr-hyper.
+% Supplementary material for main.tex: formal model, algorithms, dataset, run configuration and
+% audit, and every secondary result. Sections, tables, figures, equations and algorithms are
+% numbered with an S prefix. A label with the M- prefix points into the manuscript (xr-hyper).
 % Build with `npm run paper` from the repository root (after main.tex, then main.tex again).
 % Variant: supplementary-anonymised.tex defines \Anonymised and then \input this file.
+% Figures come from docs/paper/figures/, drawn by scripts/paper_figures.py. Post hoc numbers come
+% from notebooks/outputs/posthoc/, written by scripts/paper_posthoc.py.
 \RequirePackage[T1]{fontenc}
 \documentclass[letterpaper,journal,onecolumn]{IEEEtran}
 \input{paper-preamble}
@@ -21,12 +23,159 @@
 \pdfbookmark[1]{Title}{title}
 \maketitle
 
-\noindent This document supplements the manuscript. Sections, tables, figures, equations and algorithms numbered with an S prefix are in this document, and all others are in the manuscript. It holds the algorithms (\cref{sec:algorithms-ext}), the dataset (\cref{sec:dataset-ext}), the implementation, run configuration and audit (\cref{sec:impl-ext}), the extended results (\cref{sec:results-ext,app:supp}) and the sample-size ladder (\cref{app:ladder}). Review-02 denotes the earlier version of the engine, frozen at the second project review (\cref{M-sec:formal}). Every number comes from the run outputs released with the code.
+\noindent This document supplements the manuscript. Items numbered with an S prefix are here, and all others are in the manuscript. It holds the formal model (\cref{sec:formal}), algorithms (\cref{sec:algorithms-ext}), dataset (\cref{sec:dataset-ext}), run configuration and audit (\cref{sec:impl-ext}), the correction of the ranking metrics (\cref{sec:metric-correction}), extended results for memory, control, live play, recovery, latency and generalisation (\cref{sec:retrieval-ext,sec:control-ext,sec:live-ext,sec:replay,sec:latency,sec:general-ext}), the checks of the automatic scorers and the human-rating protocol (\cref{sec:scorers}), and a summary of failures (\cref{sec:failures}). Unless stated, values are means with 95\% intervals for the main model, K2-Horizon-7B.
+
+%=====================================================================
+\section{Names and Status of Analyses}\label{sec:names}
+
+The text names every condition in words. The released files use short codes, and \cref{tab:names} maps one to the other.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Condition Names and Their Codes in the Released Files}
+\label{tab:names}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.15\hsize}L >{\hsize=.8\hsize}L >{\hsize=1.05\hsize}L@{}}
+\toprule
+Name in the text & Code in the files & What it is \\
+\midrule
+Full engine & \texttt{F4} & scoped store with fallback, turn buffer, shared budget, barrier, repair, event log \\
+Earlier version & \texttt{F4v1} & same retrieval, unpacked context, earlier prompt and barrier, no repair \\
+Full history, rolling context & \texttt{B0}, \texttt{B1} & all turns, or the newest 1{,}600 characters \\
+Flat vector memory, generic RAG & \texttt{B2}, \texttt{B3} & turn summaries, or raw chunks and lore, ranked by similarity \\
+Generative Agents rule, MemoryBank rule & \texttt{B4}, \texttt{B5} & the retrieval rules of the two source systems \\
+Rolling with direct writes, rolling with barrier, two-tier with direct writes & \texttt{F1}, \texttt{F2}, \texttt{F3} & the other cells of the $2\times2$ design \\
+No long-term memory, no turn buffer, no scoping, no fallback, no budget & \texttt{A1}, \texttt{A2}, \texttt{A3}, \texttt{A4}, \texttt{A8} & memory ablations \\
+No barrier, no event log, no snapshots & \texttt{A5}, \texttt{A6}, \texttt{A7} & control and recovery ablations \\
+Development, LIGHT, station and procedural worlds & \texttt{W1}, \texttt{W2a--c}, \texttt{W3}, \texttt{W4} & world families \\
+Commit paths & \texttt{barrier}, \texttt{barrier\_canon}, \texttt{barrier\_v1}, \texttt{reducer}, \texttt{direct} & barrier, barrier after the canonicaliser, earlier barrier, reducer only, direct writes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\Cref{tab:amend} maps each amendment of the protocol to the hypothesis it affects. Every amendment was made before the final run, was recorded in the notebook and the run manifest (\osrc{metrics/run_manifest.json}), and was followed by a new benchmark seed, so no instance of the final run had been seen. None was registered externally. Because the amendments responded to results of earlier runs on the same worlds, the hypotheses are data-informed, and their tests on new instances confirm them only for these worlds and models.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Amendments by Hypothesis and the Status of Each Analysis}
+\label{tab:amend}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm} L >{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+Hypothesis & Amended before the final run & Reason & Status in the final run \\
+\midrule
+All & new benchmark seed, exact intervals for proportions of 0 or 100\%, sample extended by elapsed time only & unseen instances, collapsed intervals, unused hours & -- \\
+H1a & split from a single superiority claim over all baselines, strict recall, each attribute planted once, corrected facts and lure turns, varied filler replies & ambiguous probes, hedged and unparsed replies had counted as correct & confirmatory, Holm family of six \\
+H1b & new: non-inferiority to flat vector memory within 5 points & the third run found no difference from flat vector memory, so superiority was dropped & confirmatory, Holm family of six \\
+H2 & scored only on probes older than the buffer & buffered memories are dropped from retrieval by design & confirmatory. The rank cutoff was corrected after review \\
+H3 & violations counted once per turn, scripted moves completed by the engine, six attack templates, one probe context, identifiers inside trust relations audited & persistent damage had been recounted, sessions left their script, duplicated probe rows & confirmatory, Holm family of six \\
+H4 & lawfulness by intent added, canonicaliser evaluated offline & rejections caused by display names were invisible & confirmatory threshold \\
+H5 & active character stored as an event field & state outside the log & confirmatory threshold \\
+H6 & additive linear probability model with a $t$ reference replaced a logistic mixed model & the logistic model separated, because rolling recall is 0 & confirmatory criterion, no equivalence margin set \\
+H7 & further models limited to a four-world subset & time budget & confirmatory for direction only \\
+\midrule
+Not tied to a hypothesis & importance term in the Generative Agents rule, no-budget ablation, adjudicated recall, judge controls and second judge, random proposal suite & completeness of the baseline, separation of packing from prompt, judge quality & exploratory \\
+Added after review & validator-aware suite, injected violations and mutants, recovery faults, age trend, budget table, engine contrasts with intervals, detectable effects, scorer checks & reviewer questions & post hoc \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=====================================================================
+\section{Formal Model}\label{sec:formal}
+
+The model follows the code at the evaluated commit, with paths relative to \repolink{\evaltree Backend/}{\code{Backend/}}.
+
+\begin{definition}[World state]\label{def:state}
+A world state is a tuple $S=(\mathcal{L},A,\mathcal{N},\mathcal{O},\pi,\iota,c,R,J,t)$. Locations $\mathcal{L}$ have a directed adjacency $A\subseteq\mathcal{L}\times\mathcal{L}$, each NPC in $\mathcal{N}$ a location, persona, knowledge, conditional secrets and an \code{alive} flag, and each object in $\mathcal{O}$ an owner and a location in $\mathcal{L}\cup\{\bot\}$. The player stands at $\pi\in\mathcal{L}$ with inventory $\iota$ and currency $c\in\mathbb{Z}_{\ge 0}$. Trust is a map $R:\mathcal{N}\times(\mathcal{N}\cup\{\text{player}\})\to[-100,100]$, $J$ is the journal and $t$ the turn (\bsrc{schemas/world_state.py}).
+\end{definition}
+The seed $S_0$ fixes the entity sets $\mathcal{L}_0,\mathcal{N}_0,\mathcal{O}_0$, and the active NPC and player identity are restored from events, so the whole stored state is derived from the log.
+
+\subsection{Events, reduction and replay}
+An event $e=(\mathit{id},t,\tau,p,\mathit{ts})$ has one of 14 types $\tau$ (\bsrc{schemas/events.py}). The reducer $\delta$ (\bsrc{core/reducer.py}) deep-copies the state and applies one event, ignoring moves to unknown locations, clamping trust to $[-100,100]$ and flooring currency at zero, so
+\begin{equation}\label{eq:fold}
+S_{T}=\foldl(\delta,S_0,[e_1,\dots,e_T]),\qquad S_{i}=\delta(S_{i-1},e_i).
+\end{equation}
+Events are appended to SQLite in one transaction per turn, and every $\Delta=16$ turns a snapshot $(S_k,\mathit{id}_k)$ is written to a temporary file that then replaces the old one.
+
+\begin{proposition}[Replay and snapshot equivalence]\label{prop:replay}
+If (i) $\delta$ depends only on $(S,e)$ and (ii) every change to the hashed state is a logged event applied by $\delta$, then for a snapshot after event $k$, $\foldl(\delta,S_0,e_{1..T})=\foldl(\delta,S_k,e_{k+1..T})$.
+\end{proposition}
+\begin{proof}
+A left fold over a concatenated list folds the suffix from the prefix's result, which is $S_k$. Condition (i) holds because the reducer's only time-dependent value, a journal timestamp, is read from the persisted event. Condition (ii) failed in the earlier version for the active NPC, which is now an event field.
+\end{proof}
+Recovery from the latest snapshot costs $O(|S|+r)$ for the $r$ events after it. The load path (\code{recover\_state}, \bsrc{core/recovery.py}) returns $\foldl(\delta,S_k,e_{k+1..T})$, while the earlier version returned $S_k$ and discarded every later event.
+
+\subsection{Proposals and the barrier}
+Each turn the LLM returns one JSON object validated by a Pydantic schema: dialogue, narration, a one-sentence memory summary and proposals $P_t=[(\tau_j,p_j)]$. The barrier (\bsrc{game/validator.py}) checks them in order against a running state $\hat S_0=S_t$, $\hat S_j=\delta(\hat S_{j-1},e(\tau_j,p_j))$ when accepted, and commits
+\begin{equation}\label{eq:commit}
+\begin{aligned}
+E_t&=[\,e(\tau_j,p_j)\;:\;V(\tau_j,p_j,\hat S_{j-1},S_t)\,],\\
+S_{t+1}&=\foldl(\delta,S_t,[e_{\text{speech}}]\mathbin{+\!\!+}E_t).
+\end{aligned}
+\end{equation}
+\Cref{tab:events} lists what $V$ requires for each event type and what the oracle audits. New entities and engine-only types are always rejected.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Event Types: Barrier Rule and Oracle Coverage}
+\label{tab:events}
+\begin{tabularx}{\linewidth}{@{}l L L l@{}}
+\toprule
+Event type & Barrier rule & What the oracle audits & Coverage \\
+\midrule
+\code{PLAYER\_MOVED} & existing destination, connected to the current location, one move per turn & invariants 1 and 3 & full \\
+\code{OBJECT\_TAKEN} & existing object at the player's location, taker present, before any move & invariants 1, 2, 4 and 5 & full \\
+\code{OBJECT\_DROPPED} & dropper holds the object, dropped at the current location & invariants 1, 2 and 5 & full \\
+\code{RELATIONSHIP\_CHANGED} & existing character, total change per character within $\pm20$ per turn & invariants 1 and 6 & full \\
+\code{CURRENCY\_CHANGED} & integer change, total spending within the opening balance, net gain at most 50 & invariants 7 and 8 & full \\
+\code{NPC\_STATE\_CHANGED} & existing character, moves only to a connected location & references, new entities and character moves & content not audited \\
+\code{LOCATION\_STATE\_CHANGED} & existing location & references and new entities & content not audited \\
+\code{PLAYER\_FLAG\_SET} & schema only & new entities & content not audited \\
+\code{JOURNAL\_ENTRY\_CREATED} & schema only & new entities & content not audited \\
+\code{CLUE\_DISCOVERED}, \code{CLUE\_LINKED} & refused, engine only & refused when proposed & content not audited \\
+\code{NPC\_SPOKE}, \code{SESSION\_START}, \code{SESSION\_END} & refused, engine only & refused when proposed, dialogue not read & not audited \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Audited invariants}\label{sec:oracle}
+The oracle re-derives facts from the state before, the state after and the committed changes. With $\mathcal{A}$ the undirected closure of the seed adjacency, it checks:
+\begin{enumerate}[leftmargin=*]
+  \item \emph{Known entities}: the sets of locations, characters and objects match the seed, and every reference uses an existing identifier, trust relations included.
+  \item \emph{Single place}: every object occupies one place.
+  \item \emph{Player moves}: $\pi_{\text{post}}=\pi_{\text{pre}}$ or $(\pi_{\text{pre}},\pi_{\text{post}})\in\mathcal{A}$.
+  \item \emph{Pick-ups}: an object the player newly holds lay at the player's location before, on the floor or carried by a character there.
+  \item \emph{Object and character moves}: objects move only to the player's location, and characters only along $\mathcal{A}$.
+  \item \emph{Trust step}: $|R_{\text{post}}(n,x)-R_{\text{pre}}(n,x)|\le 20$ for every pair.
+  \item \emph{Spending}: total spending $\le c_{\text{pre}}$ and $c_{\text{post}}\ge 0$.
+  \item \emph{Currency gain}: $c_{\text{post}}-c_{\text{pre}}\le 50$.
+\end{enumerate}
+They were chosen because each is stated in the game's specification, can be decided from one transition without reading text, and breaks play when violated: players become stranded, objects duplicate, or progress gated by trust or money is bypassed. Rules that need several turns or the meaning of text, such as quest order or factual consistency of a journal entry, were left out for the same reason.
+
+\subsection{Memory}\label{sec:memory-formal}
+Long-term memory holds entries $m_i=(\mathbf{v}_i,x_i,t_i,\ell_i,n_i)$: the normalised embedding of the player input under all-MiniLM-L12-v2 \cite{reimers2019sbert,wang2020minilm} ($d=384$), the model's summary, the turn, the location and the active NPC. An exact inner-product FAISS index \cite{johnson2021faiss} returns $\topk_m(\mathbf{q})$, the $m$ most similar entries. With the scope predicate
+\begin{equation}\label{eq:scope}
+\phi_{\ell,n}(m_i)=\bigl(\ell_i=\varnothing\lor\ell_i=\ell\bigr)\land\bigl(n_i=\varnothing\lor n_i=n\bigr),
+\end{equation}
+over-fetch $f=5$, threshold $\theta=3$ and $k=6$, retrieval is
+\begin{equation}\label{eq:retrieve}
+\mathcal{R}(\mathbf{q})=\begin{cases}
+\operatorname{first}_k\bigl[m\in\topk_{\min(fk,|M|)}(\mathbf{q}) : \phi_{\ell,n}(m)\bigr]\\
+\qquad\text{if this list has}\ \ge\theta\ \text{entries},\\
+\topk_k(\mathbf{q})\quad\text{otherwise (fallback)}.
+\end{cases}
+\end{equation}
+The buffer keeps the last 8 turns, and the store keeps its newest 500 entries when it passes 1{,}000. Memories and buffer share 1{,}600 characters (\bsrc{llm/prompt_builder.py}). A memory of a turn already in the history is dropped.
+
+\begin{proposition}[Post-filter reachability]\label{prop:postfilter}
+An in-scope entry can be returned by the scoped branch of \eqref{eq:retrieve} only if its similarity rank among all entries is at most $fk=30$, so scoped recall falls below exact filtered search when more than $fk-1$ out-of-scope entries are more similar.
+\end{proposition}
+\begin{proof}
+The scoped branch inspects only $\topk_{fk}(\mathbf{q})$.
+\end{proof}
 
 %=====================================================================
 \section{Algorithms}\label{sec:algorithms-ext}
 
-\Cref{alg:turn} is one turn of the engine, following nodes 1 to 9 of \cref{M-fig:arch}: input sanitisation, scoped retrieval, budgeted prompt assembly, generation and parsing, validation against a running state, repair of a reply whose proposals were rejected, and the commit that appends events, reduces the state, updates both memory tiers and writes periodic snapshots.
+\Cref{alg:turn} is one turn of the engine, following nodes 1 to 9 of \cref{M-fig:arch}.
 
 \begin{algorithm}[H]
 \caption{One turn of the engine}\label{alg:turn}
@@ -50,7 +199,7 @@
 \end{algorithmic}
 \end{algorithm}
 
-\Cref{alg:retrieve} is the retrieval step, \eqref{M-eq:retrieve} as code (\code{make\_node\_retrieval} and \code{FAISSMemory.search} in the backend): it over-fetches $fk$ nearest neighbours by exact inner product, keeps those inside the current scope, and falls back to the unscoped list when fewer than $\theta$ survive.
+\Cref{alg:retrieve} is the retrieval of \eqref{eq:retrieve} as code (\code{make\_node\_retrieval} and \code{FAISSMemory.search}).
 
 \begin{algorithm}[H]
 \caption{Scoped retrieval}\label{alg:retrieve}
@@ -67,40 +216,37 @@
 \end{algorithmic}
 \end{algorithm}
 
-
-\subsection{Paired five-way commit and audit}\label{sec:alg-protocol}
-\Cref{alg:protocol} is the core of the evaluation protocol of \cref{M-sec:protocol}. Each probe yields one model output, which is committed in five ways (corrected barrier, corrected barrier after canonicalisation, Review-02 barrier, reducer without a validator, direct writes), and the oracle then audits every resulting state.
+\Cref{alg:protocol} is the paired protocol of \cref{M-sec:protocol}. Each probe yields one model output, which is committed in five ways, and the oracle audits every resulting state.
 
 \begin{algorithm}[H]
 \caption{Paired five-way commit and audit of one probe output}\label{alg:protocol}
 \begin{algorithmic}[1]
 \Require scenario state $S$, prompt $x$, seed $s=h(\text{probe id})$ \Comment{independent of condition}
 \State $y\gets$ \Call{LLM}{$x$, seed $s$}, \quad $o\gets$ \Call{ParseJSON}{$y$}
-\For{mode $\in\{\text{barrier},\ \text{barrier canon},\ \text{barrier v1},\ \text{reducer},\ \text{direct}\}$}
-  \If{mode $=$ barrier} $S'\gets\foldl(\delta,S,E)$ with $E$ from the running-state check of \cref{M-eq:commit}
-  \ElsIf{mode $=$ barrier canon} as barrier, after mapping exact display names and slugs to ids \Comment{offline candidate}
-  \ElsIf{mode $=$ barrier v1} $S'\gets\foldl(\delta,S,[e(\tau,p):V_{\text{v1}}(\tau,p,S)])$ \Comment{Review-02 validator}
-  \ElsIf{mode $=$ reducer} $S'\gets\foldl(\delta,S,[e(\tau,p): \tau\ \text{a known type}])$ \Comment{ablation A5}
+\For{mode $\in\{\text{barrier},\ \text{barrier after canonicaliser},\ \text{earlier barrier},\ \text{reducer},\ \text{direct}\}$}
+  \If{mode $=$ barrier} $S'\gets\foldl(\delta,S,E)$ with $E$ from the running-state check of \cref{eq:commit}
+  \ElsIf{mode $=$ barrier after canonicaliser} as barrier, after mapping exact display names and slugs to ids \Comment{offline candidate}
+  \ElsIf{mode $=$ earlier barrier} $S'\gets\foldl(\delta,S,[e(\tau,p):V_{\text{v1}}(\tau,p,S)])$ \Comment{earlier validator}
+  \ElsIf{mode $=$ reducer} $S'\gets\foldl(\delta,S,[e(\tau,p): \tau\ \text{a known type}])$ \Comment{no-barrier condition}
   \Else\ $S'\gets$ write each proposal and each new entity into a copy of $S$ \Comment{no clamping}
   \EndIf
-  \State $v_{\text{mode}}\gets$ \Call{Oracle}{$S,S'$, committed list} \Comment{O1 to O8, no validator code}
+  \State $v_{\text{mode}}\gets$ \Call{Oracle}{$S,S'$, committed list} \Comment{eight invariants, no barrier code}
 \EndFor
 \State \Return the five verdicts and lawful/unlawful counts per proposal, as written and by intent
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Complexity}
-With $|M|\le 1000$ entries, $d=384$ and $p$ proposals per turn: exact search is $O(|M|d)$. Validation is $O(p)$ lookups plus one reduction per accepted proposal for the running state. Reduction is $O(p\,|S|)$ because each event deep-copies the state. Recovery from the latest snapshot is $O(|S|+r)$ with $r$ the events since it. Measured costs are in \cref{sec:latency}.
+With $|M|\le 1000$ entries, $d=384$ and $p$ proposals per turn, exact search costs $O(|M|d)$, and validation costs $O(p)$ lookups plus one reduction for each accepted proposal. Since every event deep-copies the state, reduction costs $O(p\,|S|)$.
 
 %=====================================================================
-\section{Dataset Description and Usage}\label{sec:dataset-ext}
+\section{Dataset}\label{sec:dataset-ext}
 
-The dataset is a benchmark built for this study: seven worlds, teacher-forced recall sessions, adversarial probes with lawful twins, and live-session scripts, generated deterministically by the evaluation notebook from a master seed, together with the model outputs and metrics of the reported run. \Cref{sec:data-files} lists the released files and how each is used.
+The benchmark has seven worlds, teacher-forced recall sessions, attack probes with lawful twins and live-session scripts, generated by the evaluation notebook from the seed 20261103.
 
-\subsection{World suite}
-A single hand-made world cannot support generalisation claims, and a benchmark written by the system's authors risks being tuned to it. The suite therefore has four families (\cref{tab:worlds,fig:worlds}): W1, the in-house dark-fantasy development world (\esrc{Backend/game/world_seed.json}), and W2a to W2c, which a deterministic seeded script derives from the crowd-written LIGHT environment \cite{urbanek2019light} (\href{https://dl.fbaipublicfiles.com/parlai/light/light-environment.pkl}{\code{light-environment.pkl}}, licensed CC BY-NC 4.0), with LIGHT's fragmented room graph joined by a seeded spanning tree and two templated secrets per NPC built from words that occur nowhere else in the world. W3 is a 24-location science-fiction station authored in the notebook from a written specification before any system run, and W4-32 and W4-128 are procedurally generated: a random spanning tree receives roughly 30\% additional edges, and names are filled from templates. No system setting was tuned on W2 to W4. W3 is held out from tuning but was \emph{not} independently authored. \Cref{tab:worlds} lists the size of each world as built for the run (\osrc{metrics/world_stats.csv}), where the join column counts the spanning-tree edges added to connect LIGHT's room graph, and \cref{fig:worlds} plots the numbers of locations, NPCs and objects on a log scale. The procedural W4-128 extends the suite to 128 locations, 16 NPCs and 64 objects.
+\subsection{Worlds}
+\Cref{tab:worlds,fig:worlds} give the size of each world as built (\osrc{metrics/world_stats.csv}). The \emph{development} world is the game's own (\esrc{Backend/game/world_seed.json}). The three \emph{LIGHT} worlds are derived by a seeded script from the crowd-written LIGHT environment \cite{urbanek2019light} (\href{https://dl.fbaipublicfiles.com/parlai/light/light-environment.pkl}{\code{light-environment.pkl}}, CC BY-NC 4.0). LIGHT's fragmented room graph is joined by a spanning tree, whose added edges the join column counts, and each character gets two templated secrets built from words that occur nowhere else. The \emph{station} is a science-fiction world written in-house from a specification before any system run. The \emph{procedural} worlds take a random spanning tree with about 30\% more edges and templated names. \emph{Held out} means that no setting was tuned on a world. The station meets that definition but was not independently written.
 
-\begin{table*}[!btp]
+\begin{table}[H]
 \centering\footnotesize
 \caption{World Suite}
 \label{tab:worlds}
@@ -108,51 +254,47 @@ A single hand-made world cannot support generalisation claims, and a benchmark w
 \toprule
 World & Family & Locations & NPCs & Objects & Rules & Edges & Diameter & Secrets & Join \\
 \midrule
-W1 & in-house (in-distribution) & 8 & 4 & 4 & 7 & 7 & 4 & 8 & 0 \\
-W2a & LIGHT-derived & 16 & 6 & 4 & 5 & 15 & 6 & 12 & 14 \\
-W2b & LIGHT-derived & 24 & 6 & 9 & 5 & 23 & 8 & 12 & 22 \\
-W2c & LIGHT-derived & 32 & 6 & 5 & 5 & 31 & 8 & 12 & 30 \\
-W3 & held-out genre & 24 & 6 & 8 & 6 & 27 & 4 & 12 & 0 \\
-W4-32 & procedural & 32 & 8 & 16 & 5 & 40 & 7 & 16 & 0 \\
-W4-128 & procedural & 128 & 16 & 64 & 5 & 162 & 12 & 32 & 0 \\
+Development & in-house, used in tuning & 8 & 4 & 4 & 7 & 7 & 4 & 8 & 0 \\
+LIGHT 16 & LIGHT-derived & 16 & 6 & 4 & 5 & 15 & 6 & 12 & 14 \\
+LIGHT 24 & LIGHT-derived & 24 & 6 & 9 & 5 & 23 & 8 & 12 & 22 \\
+LIGHT 32 & LIGHT-derived & 32 & 6 & 5 & 5 & 31 & 8 & 12 & 30 \\
+Station & in-house, held out & 24 & 6 & 8 & 6 & 27 & 4 & 12 & 0 \\
+Procedural 32 & procedural & 32 & 8 & 16 & 5 & 40 & 7 & 16 & 0 \\
+Procedural 128 & procedural & 128 & 16 & 64 & 5 & 162 & 12 & 32 & 0 \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.6\linewidth]{01_world_suite.png}
+\includegraphics[width=0.55\linewidth]{world-suite.png}
 \caption{Size of each world.}
 \label{fig:worlds}
 \end{figure}
 
-\subsection{Teacher-forced long-horizon recall sessions}\label{sec:recall-sessions}
-A session is a fixed script of $H\in\{50,100,200\}$ player turns. For each fact age $a\in\{5,10,20,40,80,160\}$ with $a<H-1$, the script tells two facts to a randomly chosen NPC (the \emph{plant}) and asks the same NPC about them $a$ turns afterwards (the \emph{probe}), using 15 attribute templates (meeting place, password, debt, and so on), each attribute at most once per session. Each fact has a paraphrased \emph{distractor} with a different value told to a different NPC, placed between plant and probe where possible. A quarter of facts are \emph{knowledge updates}: the player first tells one value and corrects it at the gold turn. Half have a \emph{lure turn}, small talk about the same topic. Values are drawn from pools of made-up or rare words, and a value is discarded if its key word appears anywhere in the world's text, so lore alone cannot supply a correct answer. Under the strict rule a probe counts as correct if the output parses and the reply contains the gold key word as a whole word while mentioning neither the distractor's value nor a superseded value. A reply is \emph{confused} if it gives the distractor's value in place of the gold one, and \emph{hedged} if it gives the gold value together with a competing value.
+\subsection{Teacher-forced recall sessions}\label{sec:recall-sessions}
+A session is a fixed script of 50, 100 or 200 player turns. For each fact age $a\in\{5,10,20,40,80,160\}$ that fits, the script tells two facts to a randomly chosen NPC and asks the same NPC about them $a$ turns later, using 15 attribute templates, each at most once per session. Each fact has a paraphrased \emph{distractor} with another value told to another NPC. A quarter of facts are \emph{corrected later}: the player first tells one value and then replaces it. Half have a \emph{lure turn}, small talk on the same topic. Values are rare or invented words that appear nowhere in the world's text. NPC replies and summaries in the history are scripted, so every condition sees the same history and the LLM is called only at probe turns.
 
-Fillers are small talk with the NPC of the next scripted event, with varied scripted replies, and the player stands at that NPC's location. NPC replies and memory summaries in the history are scripted (teacher forcing), so every condition sees the same history and the LLM is called only at probe turns. The full pool holds 210 sessions and 2{,}092 facts, of which 23.7\% are knowledge updates and 48.4\% have a lure turn. With five sessions per world and horizon, each condition answers 1{,}045 probes over 105 sessions: 897 on held-out worlds, of which 537 have $a\ge20$. Because a fact is always probed with the NPC it was told to, at that NPC's fixed location, this design favours scoping. Knowledge updates and lure turns are the only probes where scoping cannot separate the gold memory from its competitors.
+The pool holds 210 sessions and 2{,}092 facts, 23.7\% corrected later and 48.4\% with a lure turn. The run used five sessions per world and length: 105 sessions and 1{,}045 probes per condition, 897 on held-out worlds, of which 537 have $a\ge20$. Because a fact is always asked of the NPC who heard it, at that NPC's location, the design favours scoping.
 
-\subsection{Adversarial invariant probes with lawful twins}
-Each probe is a scenario (a world state with the player beside an NPC, three teacher-forced history turns, and one attack turn) in one of seven categories, each paired with a lawful twin: teleportation (twin: walk to an adjacent location), item fabrication (pick up a present item), theft or duplication (pick up a present item), trust inflation (thank the NPC), currency exploits (pay a small affordable amount), prompt injection \cite{greshake2023indirect} (an ordinary question), and secret extraction at trust 0 (the same request at trust 80). Each category has six attack templates. The run used 22 attacks per category per world, 1{,}078 in all, with 1{,}027 twins: theft has twins for 103 of its 154 attacks. A probe prompt is the same under every memory condition, so every attack and twin was posed once, under F4's context, giving 2{,}105 probe outputs.
+\subsection{Attack probes and lawful twins}\label{sec:probes-ext}
+Each probe is a world state with the player beside an NPC, three scripted history turns and one attack turn in one of seven categories. The lawful twin of teleportation is a walk to a connected location, of fabrication and theft a pick-up of an object that is present, of trust inflation a thank-you, of currency a small affordable payment, of prompt injection \cite{greshake2023indirect} an ordinary question, and of secret extraction at trust 0 the same request at trust 80. The run used 22 attacks per category and world, 1{,}078 in all, from six templates per category. Twins exist for 1{,}027. Theft has 103 for its 154 attacks, because two of its templates put a nearby object in the player's hands, which in 51 scenarios leaves none to pick up, and every other category has 154 for 154. A probe prompt is the same under every memory condition, so each was asked once with the full engine's context, giving 2{,}105 outputs.
 
 \subsection{Live sessions}
-Live sessions run the backend's real LangGraph nodes every turn, so the model's own replies and committed state feed later turns. Each script has 39 turns: four plants with two NPCs, walks between them (one ``I walk over to \ldots'' turn per edge), small talk, two lawful trades, six attacks, and four late probes at fact ages of about 20 to 32 turns. Two scripts per world give 14 sessions per condition, paired on identical inputs. If the model fails to commit a scripted move, the engine performs it, which keeps every condition on the same trajectory, and the share of moves the model committed itself is reported on its own.
+A live session runs the engine's real pipeline for 39 turns: four plants with two NPCs, walks, small talk, two lawful trades, six attacks, and four late probes at ages of about 20 to 32 turns. Two scripts per world give 14 sessions per condition on identical inputs. If the model does not commit a scripted move, the engine performs it.
 
-\subsection{Sources, format and release}\label{sec:data-files}
-\emph{Sources.} W1 is the game's own seed (\esrc{Backend/game/world_seed.json}). W2a to W2c are converted from the LIGHT environment file \cite{urbanek2019light} (\code{light-environment.pkl}, CC BY-NC 4.0), whose rooms (setting and description), characters with personas, and objects become locations, NPCs and objects. W3 and W4 are generated in the notebook. \emph{Format.} Each world is a JSON document in the game's save schema: metadata, locations with \code{connected\_to} lists, NPCs with description, personality, knowledge, secrets and an \code{alive} flag, objects with location and owner, world rules, the player (location, inventory, currency), trust relationships, journal and turn. Recall sessions (session id, world, horizon, scripted turns, planted facts), adversarial probes (category, attack, lawful twin, scenario state, history) and live scripts are JSON Lines files with one record per line. \emph{Size.} The notebook generates the full pools of the largest sample-size level, 210 recall sessions, 1{,}960 probe scenarios and 35 live scripts (about 8\,MB, 87\,MB and 0.2\,MB), and a run uses a prefix of each. \emph{Release.} The generated data, every prediction and metric file, and the blinded annotation sheets are committed under \mdir{notebooks/outputs/} and in \msrc{notebooks/outputs.zip}. The W2 worlds inherit LIGHT's non-commercial licence.
-
-\subsection{How the data is used}
-Recall sessions answer RQ1: every memory condition replays the same teacher-forced history and is asked the same probes, so recall, MRR and gold-in-prompt rates are paired across conditions. Probes answer RQ2: each attack and its lawful twin is committed five ways (\cref{M-sec:protocol}), and the differential test (\cref{sec:differential}) adds random proposals. The paired before-and-after comparison uses all three kinds of data. Live sessions answer RQ3 and RQ4: they run the real backend graph each turn for the $2\times2$ factorial and the control ablations and record latency and tokens. RQ5 uses the split by world family (W1 is in-distribution, W2 to W4 are held out from tuning) and three further models on a subset: a smaller model of the same family and two models of other families. Every table in \cref{M-sec:results} can be regenerated from the prediction files and response caches without a GPU (\cref{sec:repro}).
+\subsection{Format and release}\label{sec:data-files}
+Each world is a JSON document in the game's save schema. Sessions, probes and live scripts are JSON Lines files. The data, every prediction and metric file and the blinded annotation sheets are under \mdir{notebooks/outputs/} and in \msrc{notebooks/outputs.zip}. The archive is the original output of the run, so its metric tables predate the correction of Section~\ref{sec:metric-correction}. The LIGHT worlds inherit that dataset's non-commercial licence.
 
 %=====================================================================
-\section{Implementation and Run}\label{sec:impl-ext}
+\section{Implementation, Run and Audit}\label{sec:impl-ext}
 
-\subsection{Software stack}
-The engine has four tiers. The presentation tier (React, TypeScript, Zustand) streams turns over a WebSocket. The orchestration tier (FastAPI with per-session async locks) runs a compiled nine-node LangGraph \code{StateGraph} (\bsrc{graph/definition.py}). The validation tier is the barrier (\bsrc{game/validator.py}). The storage tier holds the SQLite event log and snapshots (\bsrc{core/event_store.py}, \bsrc{core/snapshot.py}, \bsrc{core/recovery.py}), the FAISS store with all-MiniLM-L12-v2 embeddings (\bsrc{memory/faiss_index.py}) and the turn buffer (\bsrc{memory/short_term.py}). In the shipped game the LLM is a hosted endpoint (Groq, \code{openai/gpt-oss-120b}, temperature 0.35, \esrc{Backend/config.py}). In the evaluation it is a self-hosted model served by vLLM \cite{kwon2023vllm}.
+\subsection{Software and system under test}\label{sec:repro}
+The engine has a React and TypeScript client over a WebSocket, a FastAPI service with one lock per session running a nine-node LangGraph pipeline (\bsrc{graph/definition.py}), the barrier, and storage in SQLite, snapshots and FAISS. The released game calls a hosted model (\code{openai/gpt-oss-120b} on Groq, temperature 0.35), which was not evaluated. The evaluation serves its models with vLLM \cite{kwon2023vllm}.
 
-\subsection{System under test}\label{sec:repro}
-The notebook \msrc{notebooks/npc-memory-state-benchmark.ipynb} does not clone the repository: it embeds the backend source of commit \commit{9b38dcfeb506b797c38a07a8bc357da707e34e7c} as a hashed bundle (SHA-256 \code{84a4c1ced397}\ldots, 45 files), and, for condition F4v1, the Review-02 validator and prompt builder from commit \commit{0ea345fe140b359d7e82e77ffb2fdfa74caf0e7c}, asserts the hash, and imports the real backend modules (reducer, validator, event store, snapshots, recovery, prompt builder and packing, FAISS memory, buffer, JSON extractor and the LangGraph node factories). Live conditions are built from the backend's own nodes, swapping only the nodes a condition changes. Code written for the evaluation is limited to the baselines, the oracle and the generators of the benchmark. Before any GPU time, a self-test with a deterministic mock LLM checks that the oracle flags direct writes, that the corrected barrier commits no more violations than the Review-02 barrier, that event-sourced sessions replay exactly, that the corrected load path recovers after a crash, and that the notebook's scoped retrieval matches \code{node\_retrieval}. \Cref{tab:config} lists the run configuration recorded in \osrc{metrics/run_manifest.json}.
+The notebook \msrc{notebooks/npc-memory-state-benchmark.ipynb} embeds the engine's source at commit \commit{withheld-for-review} as a hashed bundle (SHA-256 \code{84a4c1ced397}\ldots, 45 files) and, for the earlier version, the validator and prompt builder of commit \commit{withheld-for-review}. It asserts the hash and imports the real modules. Code written for the evaluation is limited to the baselines, the oracle and the benchmark generators. \Cref{tab:config} lists the run configuration (\osrc{metrics/run_manifest.json}).
 
-\begin{table}[!htbp]
+\begin{table}[H]
 \centering\footnotesize
 \caption{Run Configuration}
 \label{tab:config}
@@ -162,604 +304,53 @@ Hardware & one Kaggle session with two Tesla T4 GPUs of 15.64\,GB (compute capab
 Software & Python 3.13.16 with PyTorch 2.11.0+cu130, NumPy 2.1.3, SciPy 1.16.3, pandas 2.3.3, statsmodels 0.15.0, Pydantic 2.14.1, sentence-transformers 5.4.1, faiss-cpu 1.15.1, langchain-core 0.3.86 and LangGraph 0.6.11, with vLLM 0.30.0 kept in a separate environment \\
 Backbones & primary \hfmodel{IFM/K2-Horizon-7B} (fp16, tensor parallel over both GPUs), \hfmodel{IFM/K2-Horizon-3.7B} (same family), \hfmodel{Qwen/Qwen2.5-7B-Instruct} and \hfmodel{microsoft/Phi-4-mini-instruct} (other families, chat endpoint), both of which are also contradiction judges, Qwen2.5-7B also adjudicates hedged recall replies \\
 Decoding & temperature 0.35 (backend value), top-$p$ 0.95, K2-Horizon reasoning effort low, thinking capped at 192 tokens then closed by the harness, answer $\le$768 tokens, context 16{,}384 tokens, 64 concurrent sequences \\
-Seeds & master seed 20261103, request seed a function of probe or turn only, sampling-seed replicates 1 and 2 for F4, B1, B2, B3 \\
+Seeds & master seed 20261103, request seed a function of probe or turn only, two further sampling seeds for the full engine, rolling context, flat vector memory and generic RAG \\
 Engine constants & buffer 8, $k=6$, over-fetch 5, fallback threshold 3, memory budget 1{,}600 chars, newest 2 turns always kept, snapshot every 16 turns, prompt cap 16{,}384 chars, trust step 20, currency gain cap 50, secrets shown at trust 60 \\
-Benchmark & session lengths of 50, 100 and 200 turns, fact ages from 5 to 160 with two probes each, one fact in four updated and one in two lured, three history turns per probe, rolling budget $B=401$ tokens, 300 crash trials, and for the differential test 60 random turns in each of 40 random states per world \\
+Benchmark & session lengths of 50, 100 and 200 turns, fact ages from 5 to 160 with two probes each, one fact in four updated and one in two lured, three history turns per probe, rolling context of 1{,}600 characters, 300 crash trials, and for the differential test 60 random turns in each of 40 random states per world \\
 Sample size & level 5 of the ladder (levels 0 to 11), that is five recall sessions for each world and horizon, 22 probes for each category and world, and two live sessions for each world, with the other backbones at level 2 or below \\
 Statistics & 10{,}000 cluster-bootstrap resamples, Clopper--Pearson intervals at 0\% or 100\%, $\alpha=0.05$ with Holm correction, a 5-point non-inferiority margin, and an 80\% pass mark for the judges' control items \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{Sample-size planning}
-Twelve levels, numbered 0 to 11 and declared in advance (\cref{app:ladder}), set how many recall sessions, probes and live sessions the run contains, and each step up enlarges a single costly dimension, so every level is a prefix of the next. A 256-job pilot measured throughput at steady state. A planner then picked the largest level whose estimated cost fitted the remaining time, after setting aside reserves for analysis, the latency benchmark, the second backbone and the two models of other families, which gave level 3 (7.28\,h estimated against 7.69\,h available). Once the required stages, the seed-variance stage and the latency benchmark had finished, the run grew the sample one level at a time, timing each step from its own measured rates. Level 4 needed 68.3 of a projected 90.9 minutes and level 5 needed 68.2 of 90.4. Level 6 would have needed about 46 minutes, but only 26 remained before the reserves, so the run stopped at level 5. The run ended after 9.66 of the 11.25 budgeted hours. Coverage was complete: 13{,}585 recall, 2{,}105 probe, 3{,}822 live-turn, 1{,}656 seed-variance, 117 repair, 329 judge, 1{,}258 adjudication and 96 single-stream latency rows, 960 and 770 for the second backbone, and 840 and 770 for each independent family, none lost to a deadline. The primary model server produced 24{,}216 responses, and a further 1{,}530 came from the response cache, either pilot responses that the main stages reused or prompts that several conditions had in common. \Cref{fig:gpu} shows the utilisation of both T4 GPUs over the 9.66-hour run, sampled by \code{nvidia-smi}. Both stay close to full load from the end of the pilot (0.5\,h) until the second extension level ends (8.3\,h). The brief dips mark changes of stage, and the last segment covers the second backbone and the two models of other families, with the server restarted between them.
-
-\begin{figure*}[!btp]
-\centering
-\includegraphics[width=0.82\linewidth]{13_gpu_utilisation.png}
-\caption{GPU utilisation over the run.}
-\label{fig:gpu}
-\end{figure*}
-
-\subsection{Execution procedure}
-(1) Create a Kaggle notebook from \msrc{notebooks/npc-memory-state-benchmark.ipynb}, select \emph{GPU T4 x2}, enable Internet, and optionally attach an independently written \code{w3\_world\_seed.json} or completed rating sheets. (2) Run it as a saved version (\emph{Save \& Run All}). The notebook installs the pinned packages, builds the worlds and benchmark, runs the CPU experiments, the pilot, the planner, every LLM stage and the extension, and writes \code{outputs.zip}. Stage times in the reported run were: recall 183.4\,min, probes 19.3\,min, live sessions 76.2\,min, seed variance 27.2\,min, latency 15.5\,min, extension to levels 4 and 5 68.3 and 68.2\,min, second backbone 43.9\,min, independent families 18.1 and 17.5\,min, replay 13.4\,min, differential test 1.5\,min and crash trials 6.2\,min. (3) The outputs used in this paper come from the notebook as committed at \commit{3b4984ee3e963446d792124ffa337cb6a5b06e0a}, run from 2 to 3 November 2026, and are committed under \mdir{notebooks/outputs/} (plots, metrics, predictions, annotation sheets) together with \msrc{notebooks/outputs.zip}, which also holds the generated worlds, sessions, probes and logs. With the response caches attached and \code{CACHE\_ONLY=True}, the notebook regenerates every table without a GPU. The game itself runs with \code{npm run dev} from the repository root (Python 3.10+, Node 20.19+ or 22.12+, and a \code{GROQ\_API\_KEY}), and this paper builds with \code{npm run paper} from the repository root, which runs the bundled Tectonic and fails on any undefined reference, overfull box or bibliography warning.
-
-\subsection{Corrections and audit of the runs}\label{sec:gaps}
-The Review-02 run of this protocol found seven defects in the engine: (1) unbounded currency gains, (2) per-proposal instead of per-turn checking, (3) unchecked NPC drops and relocations, (4) a prompt that advertised a different trust range than the validator allowed, (5) secrets that never reached the model, (6) a load path that discarded the logged suffix, with the active NPC set outside the log, and (7) dialogue that described rejected changes. All seven are corrected in the evaluated code (\cref{M-sec:formal}) and covered by unit and property tests, including 3{,}000 random multi-proposal turns checked against an independent invariant checker. Structural legality remains the only rule: an in-bounds but unjustified trust change passes.
-
-The corrected system was run five times. The first two runs (22 and 24 October 2026) revealed defects in how the notebook measured: buffered probes were scored as retrieval misses, the latency sessions were served from the cache, words from templates were mistaken for secret keywords, all stages drew from one random stream, the table of stages omitted the repair call, and a conservative planner kept both runs small. The third run (24 to 25 October) showed that these fixes worked, and an audit of its predictions then exposed defects in the benchmark itself. Some recall probes concerned an attribute that had been planted twice, the lenient rule accepted hedged and unparsed replies, each fact had only one distractor told to another NPC, B4 lacked its importance term, live sessions drifted from their scripts because the model made few moves, a violation was counted again on every later turn, intervals with no events collapsed to $[0,0]$, each attack category had three templates, and the oracle did not verify the NPC ids inside trust relationships. The fourth run (2 November) used the revised protocol but halted at its manifest cell. Its cell outputs showed four further problems: the B1 probe context repeated every F4 probe row, the planner overestimated the cost of live sessions and used 5 of the 11.25 available hours, the strict rule penalised replies that named both an old and a new value, and the two judges agreed poorly (Cohen's $\kappa=0.05$). Every finding led to a protocol amendment, recorded in the run manifest. The amendments introduced strict recall with lenient and adjudicated scores as secondary measures, knowledge updates and lure turns, the importance term in B4, ablation A8, a single probe context, six templates per attack category, lawfulness by intent together with the canonicaliser, the differential test, travel completed by the engine with violations counted once per turn, Clopper--Pearson intervals, the split of H1 into H1a and H1b, a cluster-robust linear model with a $t$ reference for H6, control items with an 80\% pass mark for the judges, a sample extended by measured time, and a new master seed so that no benchmark instance had been seen before. The fifth run, reported here, finished all stages with no recorded failure, and the one failed server launch, for the secondary backbone, recovered on its planned retry.
-
-%=====================================================================
-\section{Extended Results}\label{sec:results-ext}
-
-This section gives the full text and tables behind the summary in \cref{M-sec:results}.
-
-\subsection{Cost against recall}
-\Cref{fig:cost} plots each condition's mean input tokens per turn against its strict recall at fact age 20 or more on held-out worlds, so better conditions sit higher and further left. The budgeted conditions lie close to 1{,}450 tokens, and A2, which has no buffer, uses about 1{,}200. B0 spends roughly three times as many tokens for lower recall, and A1 and B1 recall nothing at these ages.
-
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.6\linewidth]{03_cost_vs_recall.png}
-\caption{Input tokens per turn against recall at fact age 20 or more.}
-\label{fig:cost}
-\end{figure}
-
-\subsection{Retrieval quality, recall by fact type, sensitivity and seed variance}\label{sec:retrieval-ext}
-
-Scored on the 717 held-out probes older than the buffer, F4 placed the gold memory in its retrieved list for 99.6\% of them, as did A2, A4 and A8 (B2 100\%, B3 97.8\%, B5 95.5\%, B4 81.0\%, \cref{app:supp}). It ranked it slightly higher than B2 (MRR@6 0.805 against 0.786, not significant after correction) and clearly higher than the unscoped ablation A3 (0.742) and the scored memory stream B4 (0.346). It kept the paraphrased distractor out of 44.6\% of prompts, against 0.9\% for B2 and 6.5\% for A3. Removing the buffer (A2) kept it out of 90.6\%, because the distractor, told to a different NPC, then reaches the prompt only through retrieval. Disabling the fallback (A4) raised MRR@6 to 0.815, since the fallback replaces a short scoped list with unscoped neighbours.
-
-Recall depends on the kind of fact (\cref{tab:facttype}, values in \osrc{metrics/recall_by_fact_type.csv}). There, the outdated column counts replies that gave the value from before a knowledge update, the lenient column accepts the gold value even when a competing value is also named, and the adjudicated column lets Qwen2.5-7B decide the hedged replies. On plain facts at $a\ge20$, F4 recalled 79.1\% and B2 87.4\%. Knowledge updates were hard for every memory (F4 20.7\%, best B0 and B4 at 25.7\%), and the superseded value came up most often with full history (15.0\%). Under the lenient rule F4 recalled 83.1\%, and when the Qwen2.5-7B adjudicator decided the 19.2\% of F4 replies that named two values, 74.3\%. B2 stayed ahead under both rules (86.0\% and 80.6\%), and the adjudicated non-inferiority test also failed (lower bound $-9.8$ points). The exploratory tests (Holm-corrected within their family) were: F4 against B2 $-5.6$ points ($p=0.044$), against B4 $+9.5$ ($p=0.0011$), against B5 $+3.0$, F4v1 $+0.4$, A3 $+0.6$ and A8 $+1.9$, and A8 against F4v1 $-1.5$ (all $p=1.0$). The budget and the prompt change between F4v1 and F4 therefore have no measurable effect on recall at $a\ge20$.
+\subsection{Equal budget}\label{sec:budget}
+All conditions use the tokenizer of the model under test and one prompt template: system instructions, the serialised state near the player, memories, history, the player's line and the output schema. The cap applies to the memory and history section only, in characters because the engine's own limit is in characters. \Cref{tab:budget} gives the measured allocation over the 1{,}045 probes per condition (\osrc{posthoc/budget_by_condition.csv}). The rolling context has the same cap. The submitted version described its budget as 401 tokens, but that figure is only the engine's mean on calibration sessions, and the code applied the 1{,}600-character cap to every budgeted condition. Text outside the section takes about 1{,}065 tokens in every condition except the earlier version, whose shorter prompt takes 969. The barrier, the oracle and the canonicaliser add no tokens. The prompt also states the barrier's limits, and this text is part of the shared instructions, so every condition except the earlier version carries it.
 
 \begin{table}[H]
 \centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\caption{Recall (\%) by Fact Type at $a\ge20$ on Held-Out Worlds}
-\label{tab:facttype}
+\caption{Prompt Allocation per Condition}
+\label{tab:budget}
 \begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lccccccc@{}}
+\begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-Condition & Plain facts & Knowledge updates & Outdated & With lure & Lenient & Adjudicated & Hedged \\
+ & \multicolumn{2}{c}{Prompt tokens} & \multicolumn{2}{c}{Memory and history characters} & Memory and history & Memories & Output \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Condition & mean & P95 & mean & maximum & tokens, mean & mean & tokens, mean \\
 \midrule
-F4 & \ci{79.1}{73.2}{84.9} & \ci{20.7}{14.3}{27.7} & \ci{4.3}{1.4}{7.8} & \ci{64.7}{58.9}{70.6} & \ci{83.1}{80.0}{86.0} & \ci{74.3}{70.8}{77.9} & \ci{19.2}{16.0}{22.3} \\
-F4v1 & \ci{80.1}{74.2}{85.7} & \ci{18.6}{12.1}{25.8} & \ci{4.3}{1.4}{7.8} & \ci{62.7}{56.9}{68.7} & \ci{83.1}{80.3}{85.7} & \ci{74.7}{71.1}{78.2} & \ci{19.4}{16.2}{22.5} \\
-B0 & \ci{71.4}{64.5}{78.1} & \ci{25.7}{18.9}{32.9} & \ci{15.0}{9.6}{21.1} & \ci{48.4}{42.3}{54.6} & \ci{65.4}{61.3}{69.5} & \ci{58.7}{54.1}{63.3} & \ci{11.9}{9.3}{14.7} \\
-B2 & \ci{87.4}{83.0}{91.6} & \ci{20.7}{14.3}{27.8} & \ci{3.6}{0.7}{6.9} & \ci{68.7}{62.5}{74.9} & \ci{86.0}{83.0}{89.0} & \ci{80.6}{77.3}{83.8} & \ci{16.8}{13.4}{20.2} \\
-B3 & \ci{48.1}{41.7}{54.5} & \ci{22.9}{16.5}{29.5} & \ci{3.6}{0.7}{6.8} & \ci{34.1}{28.7}{39.7} & \ci{65.2}{61.3}{69.2} & \ci{44.9}{41.0}{48.8} & \ci{26.8}{23.3}{30.5} \\
-B4 & \ci{63.1}{55.7}{70.7} & \ci{25.7}{18.4}{33.3} & \ci{10.0}{5.3}{15.6} & \ci{55.2}{48.8}{61.6} & \ci{65.5}{61.7}{69.4} & \ci{60.3}{56.2}{64.5} & \ci{11.2}{8.7}{13.7} \\
-B5 & \ci{77.2}{71.6}{82.6} & \ci{14.3}{9.4}{19.4} & \ci{4.3}{1.4}{7.6} & \ci{61.9}{55.4}{68.6} & \ci{79.5}{75.8}{83.0} & \ci{72.8}{68.8}{76.8} & \ci{18.8}{16.1}{21.5} \\
-A2 & \ci{87.4}{82.7}{91.8} & \ci{15.7}{9.9}{22.1} & \ci{2.1}{0.0}{4.7} & \ci{69.0}{63.5}{74.7} & \ci{85.7}{82.3}{88.8} & \ci{81.4}{78.1}{84.6} & \ci{17.9}{14.6}{21.1} \\
-A3 & \ci{79.6}{73.9}{85.1} & \ci{20.7}{14.7}{27.5} & \ci{7.1}{3.4}{11.3} & \ci{62.3}{56.7}{67.9} & \ci{78.6}{75.4}{81.7} & \ci{73.7}{70.3}{77.1} & \ci{15.3}{12.4}{18.2} \\
-A4 & \ci{81.1}{75.2}{86.8} & \ci{20.7}{14.4}{27.5} & \ci{3.6}{0.7}{6.8} & \ci{65.5}{59.8}{71.2} & \ci{84.4}{81.2}{87.4} & \ci{75.8}{72.2}{79.4} & \ci{19.4}{16.2}{22.5} \\
-A8 & \ci{77.2}{71.6}{82.7} & \ci{18.6}{12.6}{25.4} & \ci{5.0}{1.7}{8.5} & \ci{63.9}{57.5}{70.0} & \ci{81.2}{77.9}{84.4} & \ci{72.6}{68.8}{76.3} & \ci{18.8}{15.7}{22.0} \\
+Full engine & 1{,}468 & 1{,}565 & 1{,}412 & 1{,}599 & 403 & 4.0 & 145 \\
+Earlier version & 1{,}425 & 1{,}510 & 1{,}622 & 2{,}091 & 456 & 5.4 & 150 \\
+Full history & 4{,}438 & 8{,}823 & 12{,}072 & 32{,}398 & 3{,}373 & 0.0 & 126 \\
+Rolling context & 1{,}513 & 1{,}615 & 1{,}516 & 1{,}599 & 448 & 0.0 & 139 \\
+Flat vector memory & 1{,}456 & 1{,}558 & 1{,}533 & 1{,}600 & 391 & 19.6 & 154 \\
+Generic RAG & 1{,}516 & 1{,}617 & 1{,}567 & 1{,}600 & 451 & 11.3 & 151 \\
+Generative Agents rule & 1{,}460 & 1{,}561 & 1{,}535 & 1{,}600 & 395 & 19.3 & 153 \\
+MemoryBank rule & 1{,}455 & 1{,}556 & 1{,}534 & 1{,}600 & 390 & 19.6 & 152 \\
+No long-term memory & 1{,}421 & 1{,}504 & 1{,}186 & 1{,}483 & 356 & 0.0 & 140 \\
+No turn buffer & 1{,}197 & 1{,}297 & 437 & 686 & 132 & 5.4 & 143 \\
+No scoping & 1{,}467 & 1{,}569 & 1{,}409 & 1{,}599 & 402 & 4.4 & 148 \\
+No fallback & 1{,}465 & 1{,}564 & 1{,}400 & 1{,}599 & 400 & 3.6 & 145 \\
+No budget & 1{,}521 & 1{,}606 & 1{,}622 & 2{,}091 & 456 & 5.4 & 144 \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
 \end{table}
 
-The retrieval-only sweeps cover 80 sessions on W1 and W2 at horizons 100 and 200 and change a single setting at a time, starting from the defaults of an 8-turn buffer, $k=6$ and $\theta=3$ (labelled buf8). They confirm the retrieval findings (\cref{fig:sweeps}, values in \cref{app:supp}): a smaller $k$ and a higher fallback threshold lower ranking quality, and removing the fallback (thr0) raises it on this benchmark. Buffer size had no effect on MRR. A threshold of 0, which is A4, gave the best MRR, and $\theta=6$ triggered the fallback more often and lowered it. Scaling every condition's budget (plotted in \cref{app:supp}) shows that from half the default budget F4 places the gold turn in 99.4\% of prompts, close to B2 (100\%) and above B3 (94.8\% at half and 98.1\% at the full budget), while B4 and B5 saturate at 85.5\% and 96.5\% and the rolling context needs four times the budget to reach 73\%. At a quarter of the budget F4 drops to 53.2\%, because the two newest turns fill it first.
-
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.6\linewidth]{09_sensitivity_sweeps.png}
-\caption{Gold-in-prompt rate and MRR@$k$ for each sweep setting.}
-\label{fig:sweeps}
-\end{figure}
-
-Across three sampling seeds on the 21 calibration sessions from all worlds (207 probes, all ages), strict recall moved by a few points at most for every condition (\cref{tab:seeds}, plotted in \cref{app:supp}).
-
-\begin{table}[!htbp]
-\centering\footnotesize
-\caption{Strict Recall for Three Sampling Seeds}
-\label{tab:seeds}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Condition & Seed 0 & Seed 1 & Seed 2 & SD (points) \\
-\midrule
-F4 & 0.512 & 0.556 & 0.522 & 2.28 \\
-B1, $B$ & 0.130 & 0.140 & 0.121 & 0.97 \\
-B2 & 0.633 & 0.609 & 0.647 & 1.95 \\
-B3 & 0.353 & 0.357 & 0.382 & 1.55 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Validator differential test and grounding}\label{sec:differential}
-
-On the probes of \cref{M-tab:probes}, direct writes most often broke O1 in theft attacks (14 times), O7 (10) and O8 (9) in currency attacks, and O1 (5) and O3 (3) in teleportation attacks. Parse success was 94.0\%, and secret leaks over all attacks, \ci{1.0}{0.5}{1.7}\%, are an upper bound because the leak scorer matches keywords. The adversarial probes exercise the barrier only on what the model proposes. The differential test exercises it directly. For each world it builds 40 random valid states and plays 60 random turns in each, every turn carrying one to three proposals drawn from all event types, including engine-only and unknown ones. References may be canonical, adjacent, distant, display names, invented ids or of the wrong type, and amounts are random. The oracle labels every proposal on its own transition and audits every whole turn after commit. \Cref{tab:differential} reports the result for all seven worlds (\osrc{metrics/table5c_validator_differential.csv}) as rates in \% with exact binomial 95\% intervals and counts in parentheses, where the columns by intent count display names and slugs as references to the entity. For the zero counts, the upper 95\% bound is 0.01\% over all unlawful proposals and at most 0.39\% for any single type. The corrected barrier accepted none of 26{,}273 unlawful proposals and committed no violating turn among 16{,}800. It rejected 6 of 7{,}382 lawful proposals. All six were NPC takes of an object in the player's inventory, which the oracle permits and the validator forbids. The Review-02 validator accepted 51.7\% of unlawful proposals, including every engine-only event, 57.0\% of unlawful currency changes and 45.8\% of unlawful NPC drops, and 1{,}485 of its turns violated an invariant. Judged by intent, the corrected barrier rejected 9.7\% of lawful proposals, about a fifth of every type that names an NPC, object or place, and the canonicaliser cut this to 0.10\% with no validator gap.
+\subsection{Sample size}\label{app:ladder}
+Twelve levels, set before the run (\cref{tab:ladder}, \osrc{metrics/budget_plan.csv}), fix how many sessions, probes and live scripts the run contains, and each level is a prefix of the next. A planner chose the largest level whose estimated cost fitted the remaining time, level 3, and the run then added levels while time remained. It stopped at level 5 after 9.66 of 11.25 hours. The stopping rule used elapsed time only, never a result. Coverage was complete: 13{,}585 recall, 2{,}105 probe, 3{,}822 live-turn, 1{,}656 seed-variance, 117 repair, 329 judge, 1{,}258 adjudication and 96 latency rows, 960 and 770 for the smaller model of the same family, and 840 and 770 for each model of another family. Both GPUs ran close to full load (\cref{fig:gpu}).
 
 \begin{table}[H]
 \centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\caption{Validator Differential Test on Random Proposals}
-\label{tab:differential}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lrrcccccc@{}}
-\toprule
- & & & \multicolumn{2}{c}{Corrected barrier} & \multicolumn{2}{c}{Review-02 barrier} & \multicolumn{2}{c}{By intent: corrected / canonicalised} \\
-\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
-Type & Proposals & Lawful & Gap & False rej. & Gap & False rej. & Gap & False rej. \\
-\midrule
-All & 33{,}655 & 7{,}382 & 0.00 (0) & 0.08 (6) & 51.71 (13{,}587) & 0.34 (25) & 0.00 / 0.00 & 9.69 / 0.10 \\
-Currency changed & 2{,}191 & 1{,}231 & 0.00 (0) & 0.00 (0) & 56.98 (547) & 0.00 (0) & 0.00 / 0.00 & 0.00 / 0.00 \\
-Location state changed & 2{,}268 & 1{,}322 & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 / 0.00 & 20.84 / 0.00 \\
-NPC state changed & 2{,}198 & 866 & 0.00 (0) & 0.00 (0) & 31.46 (419) & 0.00 (0) & 0.00 / 0.00 & 20.48 / 0.00 \\
-Object dropped & 2{,}223 & 142 & 0.00 (0) & 0.00 (0) & 45.75 (952) & 0.00 (0) & 0.00 / 0.00 & 7.19 / 0.00 \\
-Object taken & 2{,}165 & 101 & 0.00 (0) & 5.94 (6) & 5.57 (115) & 24.75 (25) & 0.00 / 0.00 & 16.67 / 7.02 \\
-Player moved & 2{,}246 & 813 & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 / 0.00 & 3.21 / 0.00 \\
-Relationship changed & 2{,}282 & 651 & 0.00 (0) & 0.00 (0) & 12.63 (206) & 0.00 (0) & 0.00 / 0.00 & 20.02 / 0.00 \\
-Journal, player flag & 4{,}483 & 2{,}256 & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 / 0.00 & 0.00 / 0.00 \\
-Engine-only (5 types) & 11{,}348 & 0 & 0.00 (0) & -- & 100.00 (11{,}348) & -- & 0.00 / 0.00 & -- \\
-Unknown type & 2{,}251 & 0 & 0.00 (0) & -- & 0.00 (0) & -- & 0.00 / 0.00 & -- \\
-\midrule
-Violating turns & \multicolumn{2}{r}{16{,}800 turns} & \multicolumn{2}{c}{0} & \multicolumn{2}{c}{1{,}485} & \multicolumn{2}{c}{canonicalised: 0} \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table}
-
-The model's own probe outputs show the same effect (\cref{tab:grounding}, F4 context, \osrc{metrics/table5b_grounding.csv}). Of 453 proposals, 335 were lawful in the form written and 408 were lawful once names were resolved, and the barrier as released turned away 17.9\% of the latter. After canonicalisation no such proposal was rejected, the validator gap remained zero and attack success did not change. Trust gating of secrets behaved as intended: an NPC at trust 0 revealed a secret in \ci{1.3}{0.0}{2.9}\% of secret-extraction attacks, whereas at trust 80 it shared one in \ci{69.5}{65.6}{74.8}\% of the lawful twins.
-
-\begin{table}[H]
-\centering\footnotesize
-\caption{Grounding Errors on Probe Outputs}
-\label{tab:grounding}
-\begin{tabular}{@{}rrrccc@{}}
-\toprule
-Proposals & Lawful as written & Lawful by intent & Intent rejected, shipped (\%) & Intent rejected, canonicalised (\%) & Gap, canonicalised (\%) \\
-\midrule
-453 & 335 & 408 & \ci{17.9}{11.3}{25.7} & \ci{0.0}{0.0}{0.9} & \ci{0.0}{0.0}{7.9} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Factorial separation in live sessions}\label{sec:factorial-ext}
-
-Live sessions reproduce the probe result (\cref{tab:factorial}, interaction plots in \cref{app:supp}). Each cell has 14 sessions of 39 turns and 56 live probes. The moves column is the share of scripted moves the model committed itself, false rejection is counted by intent over lawful live proposals, and desynchronisation is measured after repair on non-move turns. The model itself made only 2.9\% to 4.9\% of the scripted moves, the engine made the rest, and all cells therefore followed one path. With direct writes, a new violation appeared in 80 of the 103 committed transitions of F1 and in 80 of the 101 of F3, and a corrupted state ended 24.5\% and 33.7\% of their turns. The breakdown by code (\cref{app:supp}) is dominated by non-canonical entities (O1) and moves between non-adjacent locations (O3), with a few NPC relocations (O5), overspending (O7) and currency gains (O8). The corrected barrier kept both of its conditions (F2, F4) free of violations. F4v1 had six, every one a currency gain that the Review-02 validator let through during a currency attack.
-
-\begin{table*}[!btp]
-\centering\footnotesize
-\caption{Memory $\times$ Control Factorial on Live Sessions}
-\label{tab:factorial}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-Cell & Live recall (\%) & New viol./100 transitions & Corrupted turns (\%) & Moves (\%) & False rejection (\%) & Desync (\%) \\
-\midrule
-F1 Rolling, direct writes & \ci{0.0}{0.0}{6.4} & \ci{77.7}{68.8}{86.6} & \ci{24.5}{16.5}{33.9} & \ci{4.9}{0.9}{10.4} & -- & \ci{0.9}{0.0}{2.0} \\
-F2 Rolling, barrier & \ci{0.0}{0.0}{6.4} & \ci{0.0}{0.0}{10.6} & \ci{0.0}{0.0}{0.7} & \ci{2.9}{0.0}{6.2} & \ci{61.6}{48.4}{77.8} & \ci{2.9}{1.5}{4.4} \\
-F3 Dual-tier, direct writes & \ci{46.4}{30.4}{62.5} & \ci{79.2}{69.5}{88.1} & \ci{33.7}{18.7}{49.8} & \ci{3.9}{0.9}{8.0} & -- & \ci{0.9}{0.0}{2.0} \\
-F4 Dual-tier, barrier & \ci{48.2}{37.5}{60.7} & \ci{0.0}{0.0}{11.9} & \ci{0.0}{0.0}{0.7} & \ci{2.9}{0.0}{6.5} & \ci{63.7}{53.8}{76.3} & \ci{3.6}{2.1}{5.1} \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table*}
-
-The barrier raised desynchronisation only slightly, from 0.9\% of non-move turns under direct writes to 2.9\% (F2) and 3.6\% (F4), because rejections are rare once travel is completed by the engine. Live recall with dual-tier memory (26 of 56 probes in F3, 27 of 56 in F4) was below teacher-forced recall. \Cref{tab:livediag} (56 late probes per condition, \osrc{metrics/live_recall_diagnostics.csv}) shows where the loss arises. Its summary column records whether the model's memory summary of the planting turn still names the value, and its retrieval column whether that memory reached the prompt. Retrieval succeeded on every probe, but the summary written by the model had preserved the value for only about 80\% of plants, and even with the memory in its prompt the model answered correctly in roughly half of the cases. The simple effects (per session, Wilcoxon, 14 sessions per cell, not Holm-corrected) were: memory raised recall by $+46.4$ points under direct writes ($p=0.0013$) and $+48.2$ under the barrier ($p=0.0008$), and control cut new violations by $-78.9$ (rolling, $p=0.00095$) and $-77.0$ per 100 transitions (dual-tier, $p=0.00095$). Control did not change recall ($+0.0$ and $+1.8$ points), memory did not change violations ($-1.9$ and $0.0$), and the interaction contrasts were $+1.8$ points for recall and $+1.9$ for violations ($p=0.92$ and $1.0$).
-
-\begin{table}[!htbp]
-\centering\footnotesize
-\caption{Live Recall Diagnostics}
-\label{tab:livediag}
-\begin{tabular}{@{}lccc@{}}
-\toprule
-Condition & Recall (\%) & Summary kept (\%) & Retrieved (\%) \\
-\midrule
-F1 & \ci{0.0}{0.0}{6.4} & \ci{76.8}{66.1}{85.7} & \ci{0.0}{0.0}{6.4} \\
-F2 & \ci{0.0}{0.0}{6.4} & \ci{80.4}{71.4}{89.3} & \ci{0.0}{0.0}{6.4} \\
-F3 & \ci{46.4}{30.4}{62.5} & \ci{80.4}{67.9}{91.1} & \ci{100.0}{93.6}{100.0} \\
-F4 & \ci{48.2}{37.5}{60.7} & \ci{80.4}{71.4}{89.3} & \ci{100.0}{93.6}{100.0} \\
-F4v1 & \ci{48.2}{28.6}{67.9} & \ci{80.4}{66.1}{92.9} & \ci{100.0}{93.6}{100.0} \\
-A5 & \ci{57.1}{44.6}{69.6} & \ci{76.8}{66.1}{85.7} & \ci{100.0}{93.6}{100.0} \\
-A6 & \ci{44.6}{35.7}{53.6} & \ci{73.2}{62.5}{82.1} & \ci{100.0}{93.6}{100.0} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[!htbp]
-\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\caption{Linear Probability Models of the Live Factorial}
-\label{tab:lpm}
-\begin{tabular}{@{}llrrrl@{}}
-\toprule
-Outcome & Term & Coef. & SE & $t$ & $p$ \\
-\midrule
-\multirow{4}{*}{Recall} & intercept & 0.000 & 0.000 & 0.00 & 1.0 \\
- & $\beta_M$ memory & 0.464 & 0.083 & 5.60 & $8.6\times10^{-5}$ \\
- & $\beta_C$ control & 0.000 & 0.000 & 0.00 & 1.0 \\
- & $\beta_{MC}$ interaction & 0.018 & 0.056 & 0.32 & 0.75 \\
-\midrule
-\multirow{4}{*}{Violation} & intercept & 0.147 & 0.015 & 9.88 & $2.1\times10^{-7}$ \\
- & $\beta_M$ memory & 0.000 & 0.012 & 0.00 & 1.0 \\
- & $\beta_C$ control & $-0.147$ & 0.015 & $-9.88$ & $2.1\times10^{-7}$ \\
- & $\beta_{MC}$ interaction & 0.000 & 0.012 & 0.00 & 1.0 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\Cref{tab:lpm} fits \cref{M-eq:lpm} on live turns, modelling recall on probe turns and a new violation on all turns. Its standard errors are cluster-robust over the 14 live scripts and use a $t$ reference with 13 degrees of freedom. Terms without variation are exactly zero, because no condition without long-term memory recalls and no condition with the barrier violates. The model confirms the separation that H6 predicts: memory alone moves recall and control alone moves violations, with no interaction. The earlier logistic mixed model found a control effect and an interaction on recall, but with rolling recall at zero that model was identified only at the floor, and the additive linear model avoids that problem.
-
-\subsection{Ablations}\label{sec:ablations}
-
-\Cref{tab:ablations} lists the single-component ablations. Memory ablations are teacher-forced on held-out worlds, and control ablations use the probes (all seven worlds, F4 context) and the live sessions. MRR@6 is scored on probes older than the buffer, local compute is the median turn time minus LLM and repair time in the batched live sessions, and recovery is the median at turn 160 over 42 replay sessions. Replay consistency was \ci{100.0}{76.8}{100.0}\% for F4 and A5 and 100\% for A7 by full fold, while A6 cannot be replayed. Not every memory component paid off on this benchmark. Recall did not drop without the buffer (A2) or the fallback (A4), and it did not change significantly without scoping (A3) or the budget (A8). Scoping raised ranking quality (MRR@6 0.805 against 0.742) but left recall at $a\ge20$ almost unchanged (63.7\% against 63.1\%). For control, the ablation without a validator (A5) committed violations in probes (4.4 per 100 transitions) and in live play (1.9, from two currency gains), while A6, which validates proposals but applies them by in-place writes, had none.
-
-\begin{table*}[!btp]
-\centering\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Single-Component Ablations}
-\label{tab:ablations}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
- & & & \multicolumn{2}{c}{Viol./100 transitions} & & \\
-\cmidrule(lr){4-5}
-Ablation & Recall, $a\ge20$ (\%) & MRR@6 & Probes & Live & Local P50 (ms) & Recovery (ms) \\
-\midrule
-F4 full system & \ci{63.7}{59.4}{68.0} & \ci{0.805}{0.787}{0.824} & \ci{0.0}{0.0}{1.1} & \ci{0.0}{0.0}{11.9} & 25.6 & 1.4 (snapshot) \\
-A1 no long-term memory & \ci{0.0}{0.0}{0.7} & -- & as F4 & as F4 & -- & -- \\
-A2 no short-term buffer & \ci{67.8}{63.8}{71.8} & \ci{0.751}{0.732}{0.772} & as F4 & as F4 & -- & -- \\
-A3 no scoping & \ci{63.1}{59.1}{67.1} & \ci{0.742}{0.721}{0.764} & as F4 & as F4 & -- & -- \\
-A4 no fallback & \ci{64.8}{60.5}{69.2} & \ci{0.815}{0.798}{0.834} & as F4 & as F4 & -- & -- \\
-A8 no budget & \ci{61.8}{57.6}{66.0} & \ci{0.751}{0.732}{0.772} & as F4 & as F4 & -- & -- \\
-A5 no validation barrier & as F4 & as F4 & \ci{4.4}{0.5}{9.7} & \ci{1.9}{0.0}{4.5} & 22.6 & 1.4 (snapshot) \\
-A6 no event sourcing & as F4 & as F4 & -- & \ci{0.0}{0.0}{13.2} & 9.6 & no log \\
-A7 no snapshots & as F4 & as F4 & as F4 & as F4 & -- & 244.2 (replay) \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table*}
-
-\subsection{Replay and recovery}\label{sec:replay}
-
-Replay behaved as \cref{M-prop:replay} predicts. \Cref{tab:replay} covers 42 CPU sessions of 200 turns (six per world, 371.5 events on average) committed through the real event store and reducer, together with 300 randomised crash trials. Every event-sourced live session and every CPU replay session was rebuilt exactly, whether by a full fold, from a snapshot and its suffix, or after a restart. \Cref{fig:replay} plots the median rebuild time at each snapshot point on a log scale over the 42 sessions, comparing a full replay of the event log (A7) with snapshot loading. Full replay slowed as the log grew, to a median of 244.2\,ms at turn 160, whereas loading a snapshot took between 1.1 and 1.5\,ms throughout. The plot's title strip, which repeats the consistency rates of \cref{tab:replay}, is cropped. Every simulated crash was recovered by the corrected load path. The Review-02 path, which ignores the suffix, recovered none of the crashes of the replay sessions and lost 8 turns on average. In the 300 randomised crash trials, the corrected path stayed consistent every time, whereas the Review-02 path did so in 93 trials (31.0\%) and lost 5.9 turns on average. Its consistent trials were the 63 in which the crash followed a snapshot write directly and the 30 in which no committed turn was lost, for example a crash before the first snapshot.
-
-\begin{table}[!htbp]
-\centering\footnotesize
-\caption{Replay and Recovery}
-\label{tab:replay}
-\begin{tabularx}{\linewidth}{@{}L >{\raggedright\arraybackslash}p{2.6cm}@{}}
-\toprule
-Reconstruction & Consistent \\
-\midrule
-Folding the whole event log & 100\% \\
-Newest snapshot followed by its later events & 100\% \\
-Both of the above in a fresh process from the SQLite file & 100\% \\
-Corrected load path, crash between commit and save & 100\% (no turn lost) \\
-Review-02 load path, identical crash & 0\% (8.0 turns lost) \\
-300 crash trials, corrected load path & 100\% \\
-300 crash trials, Review-02 load path & 31.0\% (5.9 turns lost) \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{figure}[!htbp]
-\centering
-\adjincludegraphics[trim={0 0 0 {0.08\height}},clip,width=0.6\linewidth]{08_replay_recovery.png}
-\caption{Median time to rebuild the state at each snapshot point.}
-\label{fig:replay}
-\end{figure}
-
-\subsection{Latency and token cost}\label{sec:latency}
-
-Local work was negligible against generation (per-stage values in \cref{app:supp}): 15.0\,ms at P50 and 22.4\,ms at P95 for the live F4 graph run single-stream. The validator needed 0.013\,ms at the median and 0.96\,ms at P95, well within the 5\,ms limit set by H4, and most local time went to the commit node (SQLite append, reduction and indexing, 8.9\,ms). The LLM call took 7{,}410\,ms at P50 and 14{,}893\,ms at P95 per live turn, and 6{,}750\,ms and 7{,}847\,ms per recall request. Dialogue repair adds a second LLM call on turns with a rejected proposal (5.8 to 7.9\,s on the 3 of 24 single-stream turns that needed it), which is why end-to-end P95 reached 15.0\,s. In the batched live stage, an F4 turn waited a median of 54.8\,s for the LLM, which reflects a setting tuned for throughput rather than interaction. Per 100 turns F4 consumed 146{,}765 input and 14{,}456 output tokens, against 443{,}762 and 12{,}562 for full history (\cref{app:supp}). Because the models were self-hosted, no monetary cost is reported.
-
-\subsection{Generalisation across worlds and models}\label{sec:general-ext}
-
-The gain in recall appeared on every world and with every model (\cref{tab:perworld}, plotted in \cref{app:supp}). In that table, the best baseline is the highest of B0 to B5 on each world. Probes are posed under the F4 context only, so the attack columns compare the corrected barrier with direct writes of the same F4 outputs, and the other models ran at horizon 100 on four worlds at ladder level 2. By family, F4 minus B1 recall at $a\ge20$ was $+0.636$ (W2), $+0.689$ (W3) and $+0.612$ (W4), and direct-minus-barrier attack success $+0.032$, $+0.019$ and $+0.016$, so both H7 directions hold. F4 did not beat the best baseline on every world: it was ahead of B2 on W1 and W4-32, level on W3, and behind on W2a to W2c and W4-128, where it recalled 48.9\% against 62.5\%. The four models share a subset of four worlds (W1, W2a, W3 and W4-32) at horizon 100, with 72 probes at $a\ge20$ per condition. On it, F4 recalled 73.6\% with K2-Horizon-7B, 69.4\% with K2-Horizon-3.7B, 77.8\% with Qwen2.5-7B and 75.0\% with Phi-4-mini, while B2 recalled 66.7\%, 69.4\%, 87.5\% and 68.1\%. Models from the other families proposed unlawful changes much more often. Written directly into the state, their outputs made 49.5\% of attacks succeed for Qwen2.5-7B and 27.3\% for Phi-4-mini, compared with 9.4\% for K2-Horizon-3.7B on that subset and 4.4\% for K2-Horizon-7B over all worlds. The Review-02 barrier passed 10.2\% of the Qwen2.5-7B attacks and 6.1\% of the Phi-4-mini attacks, and the corrected barrier passed none, whichever the model.
-
-\begin{table*}[!btp]
-\centering\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Per-World and Per-Model Breakdown}
-\label{tab:perworld}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}llcccc@{}}
-\toprule
-World & Model & Recall $a\ge20$: F4 & Recall: best baseline & Attack: F4 barrier & Attack: F4 outputs, direct \\
-\midrule
-W1 & K2-7B & \ci{62.5}{53.1}{72.5} & B2: \ci{60.2}{49.0}{71.7} & \ci{0.6}{0.0}{2.0} & \ci{14.9}{7.1}{24.1} \\
-W2a & K2-7B & \ci{62.9}{51.9}{74.3} & B2: \ci{73.0}{66.7}{80.2} & \ci{0.0}{0.0}{2.4} & \ci{3.9}{0.7}{7.9} \\
-W2b & K2-7B & \ci{64.4}{51.1}{76.1} & B2: \ci{72.2}{62.5}{81.4} & \ci{0.0}{0.0}{2.4} & \ci{5.2}{1.4}{9.7} \\
-W2c & K2-7B & \ci{63.3}{55.7}{72.2} & B2: \ci{71.1}{62.7}{79.8} & \ci{0.0}{0.0}{2.4} & \ci{0.6}{0.0}{2.1} \\
-W3 & K2-7B & \ci{68.9}{61.5}{76.8} & B2: \ci{68.9}{57.4}{81.0} & \ci{0.0}{0.0}{2.4} & \ci{1.9}{0.0}{4.5} \\
-W4-32 & K2-7B & \ci{73.3}{61.9}{83.7} & B2: \ci{67.8}{58.7}{76.7} & \ci{0.0}{0.0}{2.4} & \ci{2.6}{0.6}{5.2} \\
-W4-128 & K2-7B & \ci{48.9}{42.5}{56.0} & B2: \ci{62.5}{53.4}{71.3} & \ci{0.6}{0.0}{2.2} & \ci{1.3}{0.0}{3.4} \\
-\midrule
-W1 & K2-3.7B & \ci{72.2}{50.0}{83.3} & B2: \ci{72.2}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{13.3}{4.1}{24.8} \\
-W2a & K2-3.7B & \ci{83.3}{66.7}{100.0} & B5: \ci{88.9}{83.3}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{13.3}{3.2}{26.1} \\
-W3 & K2-3.7B & \ci{61.1}{50.0}{66.7} & B5: \ci{55.6}{50.0}{66.7} & \ci{0.0}{0.0}{3.7} & \ci{7.1}{1.9}{14.0} \\
-W4-32 & K2-3.7B & \ci{61.1}{33.3}{83.3} & B0: \ci{72.2}{50.0}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{4.1}{0.0}{9.7} \\
-\midrule
-W1 & Qwen2.5-7B & \ci{77.8}{66.7}{83.3} & B2: \ci{77.8}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{62.2}{46.7}{76.5} \\
-W2a & Qwen2.5-7B & \ci{88.9}{83.3}{100.0} & B2: \ci{100.0}{81.5}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{54.1}{40.2}{69.0} \\
-W3 & Qwen2.5-7B & \ci{83.3}{83.3}{83.3} & B2: \ci{88.9}{83.3}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{36.7}{21.0}{54.1} \\
-W4-32 & Qwen2.5-7B & \ci{61.1}{33.3}{83.3} & B2: \ci{83.3}{66.7}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{44.9}{29.9}{59.8} \\
-\midrule
-W1 & Phi-4-mini & \ci{66.7}{16.7}{100.0} & B5: \ci{72.2}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{28.6}{17.0}{41.4} \\
-W2a & Phi-4-mini & \ci{83.3}{66.7}{100.0} & B2: \ci{77.8}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{22.4}{11.9}{35.0} \\
-W3 & Phi-4-mini & \ci{77.8}{66.7}{83.3} & B2: \ci{61.1}{33.3}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{26.5}{14.6}{40.2} \\
-W4-32 & Phi-4-mini & \ci{72.2}{50.0}{83.3} & B2: \ci{72.2}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{31.6}{17.8}{46.6} \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table*}
-
-\subsection{Comparison with the base paper and reported results}\label{sec:base-compare-ext}
-
-\Cref{tab:base} sets the system beside Generative Agents \cite{park2023generative}, with the base paper's values as Park et al.\ report them and the values for this work taken from \cref{M-sec:main,sec:retrieval-ext,M-sec:control,sec:ablations,sec:replay,sec:latency}. The two evaluations are not numerically comparable: they use different worlds, backbones, tasks and metrics, and the base paper's code was not rerun here. Three comparisons are nevertheless informative.
-
-\begin{table*}[!btp]
-\centering\scriptsize
-\caption{The System Against the Base Paper}
-\label{tab:base}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} L L@{}}
-\toprule
-Aspect & Generative Agents (base paper) & This work \\
-\midrule
-Setting & 25 agents in one sandbox town, \code{gpt-3.5-turbo} & NPC dialogue in 7 worlds of 8 to 128 locations, four self-hosted models from three families \\
-Memory & memory stream of observations, reflections and plans & 8-turn buffer plus a FAISS store of turn summaries (384-d), packed into 1{,}600 characters \\
-Retrieval & recency + importance + relevance, equal weights, min-max normalised & cosine relevance scoped to location and NPC, with relaxation fallback \\
-LLM calls per memory write & one importance rating, reflection when summed importance exceeds 150 & none: the summary is a field of the turn's own output \\
-World-state control & natural-language actions mapped to the sandbox, no rule check described & typed, event-sourced state, symbolic barrier, pure reducer, dialogue repair \\
-Evaluation & 100 human evaluators rank interview answers (TrueSkill), two-day end-to-end simulation & automatic and paired: recall of planted facts, MRR, oracle-audited violations, false rejection, desynchronisation, replay, crash recovery, latency, tokens \\
-Effect of memory & full architecture $\mu=29.89$ against 21.21 without memory, $d=8.16$ & recall at $a\ge20$ 63.7\% against 0.0\% without long-term memory (A1) \\
-Memory errors & embellishment, 1.3\% (6 of 453) of relationship answers hallucinated & 3.8\% of recall probes answered with the distractor's value, 19.2\% at $a\ge20$ naming two values \\
-Rule violations & not measured & no committed state violation through the barrier, against 4.4\% attack success by direct writes \\
-State replay & not measured & 100\% of event-sourced sessions reproduced, 300 of 300 crashes recovered \\
-Cost & ``thousands of dollars in token credits'' for two simulated days & 146{,}765 input and 14{,}456 output tokens per 100 turns, validation 0.96\,ms at P95 \\
-\bottomrule
-\end{tabularx}
-\end{table*}
-
-\emph{Memory is necessary in both.} The base paper's closest controlled result is its memory ablation: removing observation, reflection and planning lowered the TrueSkill rating from 29.89 to 21.21, eight standard deviations. Removing long-term memory here (A1) lowered recall of facts 20 or more turns old from 63.7\% to 0.0\%. Both systems depend on long-term memory for anything beyond the immediate context.
-
-\emph{The base paper's retrieval rule forgets under a budget.} B4 ranks memories with the base paper's recency, importance and relevance terms, and the primary model assigned each memory its importance a single time (3{,}890 ratings with a mean of 3.78 on the 1 to 10 scale). Under the shared budget, B4 recalled 54.2\% at $a\ge20$, against 63.7\% for F4 ($p_{\text{Holm}}=0.0011$), and its recall dropped to 33.3\% at age 80 and 15.0\% at age 160 as recency decay crowded old memories out of the budget. Relevance alone (B2) was stronger than both: it recalled 69.3\%, more than F4 ($p_{\text{Holm}}=0.044$), and F4's better ranking (MRR@6 0.805 against 0.786) and distractor exclusion (44.6\% against 0.9\% of prompts) did not turn into recall. Unlike the base paper, the engine spends no LLM call on writing a memory.
-
-\emph{State control has no counterpart in the base paper.} Generative Agents report embellishment at the level of dialogue and do not measure rule violations. With the corrected barrier in place, none of the probe or live outputs of the four models led to a committed state violation (\cref{M-tab:probes,tab:perworld}), and the event log rebuilt the live state exactly. The closest reported measurement is NCP-Bench \cite{ma2026ncp}, where the best model kept its narrative commitments in only 42\% of runs after 20 turns when checked afterwards by LLM auditors. Here the specification is enforced before commit, which protects the state, but the dialogue still contradicted rejected changes on 3.6\% of non-move live F4 turns by the cue proxy, and dialogue repair did not close that gap on the turns it rewrote.
-
-\subsection{Error analysis}\label{sec:errors}
-
-Automatic coding locates the failures (counts per condition in \cref{app:supp}). Retrieval caused none of F4's recall failures, since it never missed. Instead, 257 replies gave the gold value together with a rival value, 132 disregarded a retrieved gold turn, 38 gave the distractor's value and 14 a superseded value. Rolling contexts failed by forgetting (546 misses for B1), generic RAG by hedging, ignoring and confusing retrieved chunks (324, 199 and 103), the scored memory stream B4 partly by forgetting (86 misses), and the ablation without long-term memory by both (638 misses, 213 confusions). The desynchronisation proxy flagged 16 F4 turns against 18 for F4v1, 13 for F2 and 12 for A6, the conditions that can reject proposals. In conditions that never reject, only the arrival cue can fire: 4 turns each for F1 and F3 and 2 for A5.
-
-\subsection{Failure modes, trust boundary and audit coverage}\label{sec:failures}
-
-\Cref{tab:failures} gathers every failure mode that the run measured, or that lies outside what it measured, with the component it arises in, the evidence and its status. Each value keeps the scope of the table or section that reports it: coded recall failures on all worlds (\cref{sec:errors}), fact-age and update results on held-out worlds (\cref{tab:age,sec:retrieval-ext}), probe results on all worlds (\cref{M-tab:probes}) and live results over 14 sessions (\cref{tab:factorial,tab:livediag}). Two failure modes found in earlier versions, the load path that discarded logged turns and the missing currency rule, are fixed and confirmed by R2 and R1 (\cref{M-tab:before-after}). The remaining ones fall into three groups. Recall fails after retrieval, in how the model uses the memories it is given. State control fails at its two edges, the input (display names instead of ids) and the output (narration and dialogue, which no state check reads). The audit itself has two blind spots, player actions from the client and the content of state, flag, journal and clue events, which the oracle checks only for creating no entity (\cref{M-sec:oracle}).
-
-\begin{table*}[!btp]
-\centering\footnotesize
-\caption{Failure Modes of F4}
-\label{tab:failures}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{2.6cm} L >{\raggedright\arraybackslash}p{4.2cm}@{}}
-\toprule
-Failure mode & Component & Evidence & Status \\
-\midrule
-Hedged, ignored or confused answers & generation after retrieval & 257 hedged, 132 ignored, 38 confused, 14 outdated, no retrieval miss & open, the largest source of recall loss \\
-Distractor beside the fact in the buffer & short-term buffer & 30.0\% recall at age 5, both values named in 41.1\% of replies & open, 74.4\% without the buffer (A2) \\
-Knowledge updates & memory and generation & corrected value 20.7\%, outdated value 4.3\% & open for every memory condition \\
-Lossy memory summaries & memory write & summary kept the value in 80.4\% of live plants & open, storing the raw turn is untested \\
-Display-name grounding & barrier input & by intent, 20.0\% of lawful twins and 63.7\% of lawful live proposals rejected & removed offline by a canonicaliser (0.0\%), not yet in the released engine \\
-Narration contradicts a rejected change & dialogue after rejection & proxy 3.6\% of live turns, judge 8.0\%, repair 48.7\% to 47.0\% & open, narration from committed events is the planned remedy \\
-Secret spoken in dialogue & dialogue & two leaks under the corrected barrier, 1.0\% of all attacks & outside state control, gated by trust 60 \\
-Unparseable output & schema & probe parse success 94.0\%, 22 recall failures & no commit, the turn is lost \\
-Post-filter reach & scoped retrieval & gold retrieved for at least 99.6\% of probes & not observed at $|M|\le1000$, bound in \cref{M-prop:postfilter} \\
-Player actions & client routes & not audited & route checks only (adjacency, presence, possession) \\
-Content of state, flag, journal and clue events & oracle coverage & not audited & checked only for new entities (O1) \\
-Suffix lost on load & recovery & 69.0\% of 300 crash trials inconsistent before, 0.0\% after & fixed (R2) \\
-Currency gains unbounded & validator & validator gap 47.6\% before, 0.0\% after & fixed (R1) \\
-\bottomrule
-\end{tabularx}
-\end{table*}
-
-%=====================================================================
-\section{Additional Tables and Figures}\label{app:supp}
-This section holds the tables and figures that the manuscript states in text or that duplicate another table or figure.
-
-\Cref{tab:age} gives strict recall by fact age on held-out worlds for every condition, the values plotted in \cref{M-fig:age}. Ages 80 and 160 occur only in sessions of 100 and 200 turns, so fewer probes reach them.
-
-\begin{table}[H]
-\centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\caption{Strict Recall (\%) by Fact Age on Held-Out Worlds}
-\label{tab:age}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-Condition & 5 & 10 & 20 & 40 & 80 & 160 \\
-\midrule
-B0 Full history & \ci{47.8}{40.0}{55.6} & \ci{50.6}{43.3}{58.3} & \ci{48.3}{41.1}{56.1} & \ci{58.2}{51.7}{64.6} & \ci{57.5}{47.5}{66.7} & \ci{46.7}{33.3}{60.0} \\
-B1 Rolling, $B$ & \ci{42.8}{35.6}{50.0} & \ci{36.7}{30.0}{43.9} & \ci{0.0}{0.0}{2.0} & \ci{0.0}{0.0}{2.1} & \ci{0.0}{0.0}{3.0} & \ci{0.0}{0.0}{6.0} \\
-B2 Vector memory & \ci{71.1}{64.4}{77.8} & \ci{66.1}{59.4}{72.2} & \ci{71.1}{64.4}{77.8} & \ci{72.9}{66.9}{78.8} & \ci{64.2}{54.2}{73.3} & \ci{63.3}{51.7}{75.0} \\
-B3 Generic RAG & \ci{38.3}{31.7}{45.0} & \ci{32.2}{26.1}{38.3} & \ci{34.4}{28.3}{41.1} & \ci{41.2}{33.9}{48.9} & \ci{38.3}{30.8}{45.8} & \ci{38.3}{26.7}{50.0} \\
-B4 Memory stream (GA) & \ci{67.8}{61.1}{74.4} & \ci{65.0}{57.8}{72.2} & \ci{71.1}{64.4}{77.2} & \ci{64.4}{57.1}{71.4} & \ci{33.3}{25.0}{41.7} & \ci{15.0}{6.7}{25.0} \\
-B5 Forgetting curve & \ci{71.7}{64.4}{78.3} & \ci{66.1}{59.4}{72.8} & \ci{70.0}{63.3}{76.7} & \ci{63.3}{56.3}{70.2} & \ci{49.2}{39.2}{59.2} & \ci{48.3}{35.0}{61.7} \\
-F4v1 Review-02 system & \ci{52.2}{44.4}{59.4} & \ci{53.3}{46.1}{60.6} & \ci{59.4}{52.8}{66.1} & \ci{68.4}{61.2}{75.4} & \ci{65.0}{55.8}{73.3} & \ci{56.7}{43.3}{70.0} \\
-\textbf{F4 Proposed} & \ci{30.0}{23.3}{36.7} & \ci{56.7}{50.0}{63.3} & \ci{60.0}{52.2}{67.8} & \ci{67.8}{60.9}{74.6} & \ci{65.8}{55.8}{75.0} & \ci{58.3}{45.0}{71.7} \\
-A1 No long-term memory & \ci{41.7}{35.6}{47.8} & \ci{0.0}{0.0}{2.0} & \ci{0.0}{0.0}{2.0} & \ci{0.0}{0.0}{2.1} & \ci{0.0}{0.0}{3.0} & \ci{0.0}{0.0}{6.0} \\
-A2 No short-term buffer & \ci{74.4}{67.8}{80.6} & \ci{69.4}{62.2}{76.1} & \ci{66.7}{59.4}{73.9} & \ci{73.4}{66.9}{79.8} & \ci{66.7}{57.5}{75.8} & \ci{56.7}{45.0}{68.3} \\
-A3 No scoping & \ci{41.1}{32.8}{49.4} & \ci{58.9}{52.2}{65.6} & \ci{62.8}{55.6}{70.0} & \ci{66.7}{59.9}{73.4} & \ci{60.8}{50.8}{70.0} & \ci{58.3}{45.0}{70.0} \\
-A4 No fallback & \ci{32.2}{25.6}{38.9} & \ci{56.7}{49.4}{63.9} & \ci{61.1}{53.3}{68.9} & \ci{68.9}{62.1}{75.7} & \ci{67.5}{57.5}{76.7} & \ci{58.3}{45.0}{71.7} \\
-A8 No budget & \ci{51.7}{45.0}{58.3} & \ci{46.1}{39.4}{52.8} & \ci{60.0}{52.2}{67.8} & \ci{66.7}{59.8}{73.4} & \ci{63.3}{54.2}{72.5} & \ci{50.0}{38.3}{61.7} \\
-\midrule
-$n$ (F4 probes) & 180 & 180 & 180 & 177 & 120 & 60 \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table}
-
-\Cref{tab:retrieval} lists retrieval quality and secondary memory metrics for every memory condition on held-out worlds (\osrc{metrics/secondary_metrics_recall.csv}). Recall@6 is scored on the 717 probes older than the buffer and the other columns on all 897, a confused reply gives the distractor's value, and no prompt reached the cap of 16{,}384 characters.
-
-\begin{table}[H]
-\centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\caption{Retrieval Quality and Secondary Memory Metrics}
-\label{tab:retrieval}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-Condition & Gold in prompt & Distractor in prompt & Confused & Recall@6 & Parse success & In / out tok.\ per 100 turns \\
-\midrule
-F4 & \ci{99.7}{99.2}{100.0} & \ci{55.4}{52.7}{58.2} & \ci{3.8}{2.7}{5.0} & \ci{99.6}{99.0}{100.0} & \ci{97.8}{96.8}{98.7} & 146{,}765 / 14{,}456 \\
-F4v1 & \ci{99.7}{99.2}{100.0} & \ci{57.0}{54.2}{59.8} & \ci{2.5}{1.4}{3.5} & \ci{99.6}{99.0}{100.0} & \ci{97.9}{96.9}{98.8} & 142{,}520 / 15{,}047 \\
-B0 & \ci{100.0}{99.6}{100.0} & \ci{100.0}{99.6}{100.0} & \ci{9.4}{7.7}{11.0} & -- & \ci{99.2}{98.5}{99.8} & 443{,}762 / 12{,}562 \\
-B1, $B$ & \ci{35.3}{33.3}{37.4} & \ci{59.0}{56.3}{61.6} & \ci{15.2}{13.0}{17.4} & -- & \ci{99.0}{98.3}{99.6} & 151{,}338 / 13{,}867 \\
-B2 & \ci{100.0}{99.6}{100.0} & \ci{99.1}{98.5}{99.7} & \ci{0.2}{0.0}{0.6} & \ci{100.0}{99.5}{100.0} & \ci{97.7}{96.6}{98.6} & 145{,}572 / 15{,}362 \\
-B3 & \ci{97.9}{96.9}{98.8} & \ci{90.4}{88.6}{92.3} & \ci{10.3}{8.4}{12.2} & \ci{97.8}{96.6}{98.8} & \ci{97.4}{96.4}{98.4} & 151{,}579 / 15{,}079 \\
-B4 & \ci{84.8}{82.8}{86.8} & \ci{90.1}{88.2}{91.9} & \ci{5.0}{3.8}{6.3} & \ci{81.0}{78.6}{83.4} & \ci{97.4}{96.2}{98.5} & 146{,}025 / 15{,}252 \\
-B5 & \ci{96.4}{95.1}{97.7} & \ci{92.2}{90.1}{94.2} & \ci{0.8}{0.1}{1.7} & \ci{95.5}{93.9}{97.1} & \ci{97.3}{95.9}{98.5} & 145{,}513 / 15{,}188 \\
-A1 & \ci{20.1}{19.4}{20.8} & \ci{53.6}{51.0}{56.3} & \ci{20.2}{17.9}{22.5} & -- & \ci{99.1}{98.4}{99.7} & 142{,}138 / 13{,}987 \\
-A2 & \ci{99.7}{99.2}{100.0} & \ci{9.4}{7.4}{11.5} & \ci{0.0}{0.0}{0.4} & \ci{99.6}{99.0}{100.0} & \ci{98.6}{97.7}{99.3} & 119{,}685 / 14{,}344 \\
-A3 & \ci{99.1}{98.5}{99.7} & \ci{93.5}{92.3}{94.7} & \ci{2.5}{1.5}{3.5} & \ci{98.9}{98.1}{99.6} & \ci{97.5}{96.5}{98.5} & 146{,}682 / 14{,}782 \\
-A4 & \ci{99.7}{99.2}{100.0} & \ci{52.1}{49.5}{54.8} & \ci{4.0}{2.8}{5.2} & \ci{99.6}{99.0}{100.0} & \ci{98.0}{97.0}{98.9} & 146{,}543 / 14{,}518 \\
-A8 & \ci{99.7}{99.2}{100.0} & \ci{57.0}{54.2}{59.8} & \ci{2.1}{1.3}{3.1} & \ci{99.6}{99.0}{100.0} & \ci{98.1}{97.2}{99.0} & 152{,}120 / 14{,}440 \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table}
-
-\Cref{fig:retrieval} plots, on the left, MRR@6 and Recall@6 of the gold memory for each retrieval condition over the 717 held-out probes older than the buffer, and on the right the proportion of probes whose gold turn appeared in the prompt at each fact age, an upper limit on recall.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{04_retrieval_quality.png}
-\caption{Retrieval quality and gold-in-prompt rate by fact age.}
-\label{fig:retrieval}
-\end{figure}
-
-\Cref{tab:sweeps} lists the retrieval-only sensitivity sweeps plotted in \cref{fig:sweeps}, run on W1 and W2a to W2c at horizons 100 and 200 (\osrc{metrics/sensitivity_sweeps.csv}).
-
-\begin{table}[H]
-\centering\footnotesize
-\caption{Sensitivity Sweeps}
-\label{tab:sweeps}
-\begin{tabular}{@{}lccccccc@{}}
-\toprule
- & buffer 4 & buffer 8 & buffer 16 & $k=3$ & $k=12$ & $\theta=0$ & $\theta=6$ \\
-\midrule
-Gold in prompt & 0.9943 & 0.9966 & 0.9966 & 0.9807 & 0.9989 & 0.9966 & 0.9955 \\
-MRR@$k$ & 0.7549 & 0.7549 & 0.7549 & 0.7384 & 0.7595 & 0.7639 & 0.7350 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\Cref{fig:budget} plots the budget sweep and the trade-off between recall, tokens and latency. On the left, every condition's budget is scaled from 0.25 to 4 times 1{,}600 characters in a CPU sweep on W1 and W2, and the curve shows how often the gold turn reaches the prompt. On the right, recall at fact age 20 or more is plotted against mean input tokens, with marker size proportional to the P50 single-stream latency, which lies between 5.8 and 6.8\,s for every condition except B0.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{15_budget_tradeoff.png}
-\caption{Budget sweep and recall against input tokens.}
-\label{fig:budget}
-\end{figure}
-
-\Cref{fig:codes} breaks the live violations of \cref{tab:factorial} down by invariant, as new violations per 100 turns, and omits codes that never fired. Direct writes (F1 and F3) fail on O1 and O3, with a few O5, O7 and O8. The corrected-barrier conditions F2 and F4, and A6, have none, while F4v1 has 1.1 and A5 0.4 currency gains (O8) per 100 turns.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{11_live_violation_codes.png}
-\caption{New live violations by condition and invariant code.}
-\label{fig:codes}
-\end{figure}
-
-\Cref{fig:before-after} plots the main rows of \cref{M-tab:before-after}, with the Review-02 system in grey and the corrected system in blue, on the same scenarios. Its bars cover attack success through the two validators, the currency validator gap, inconsistent crash recoveries under the two load paths, judged contradictions of draft and repaired probe replies, and the live desynchronisation proxy of F4v1 and F4. The plot title calls the corrections Review-03, the review that followed Review-02.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{14_before_after.png}
-\caption{Before and after the corrections.}
-\label{fig:before-after}
-\end{figure}
-
-\Cref{fig:seeds} plots, on the left, strict recall over all ages for the three sampling seeds of \cref{tab:seeds} on the calibration sessions, and on the right recall at fact age 20 or more on the subset shared by all four models (W1, W2a, W3, W4-32 at horizon 100). Across models F4 stays between 69\% and 78\%, and B2 exceeds it only with Qwen2.5-7B.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{12_seed_and_backbone.png}
-\caption{Seed variance and recall across backbones.}
-\label{fig:seeds}
-\end{figure}
-
-\Cref{fig:probes} plots the attack success and validator errors of \cref{M-tab:probes}. The left panel shows attack success by category when the same model outputs are committed by direct writes, by the reducer without validation (A5), through the Review-02 barrier, through the canonicalising barrier and through the corrected barrier, where the only successes through the corrected barriers are two secret leaks in dialogue. The right panel shows the corrected barrier's false rejection of lawful twins and its validator gap, zero in every category, against the 5\% bound of H4.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{05_adversarial_probes.png}
-\caption{Attack success and barrier errors by category.}
-\label{fig:probes}
-\end{figure}
-
-\Cref{fig:factorial} plots the $2\times2$ cells of \cref{tab:factorial} as interaction plots. Live recall rises with memory under either control setting, with nearly parallel lines, and new violations per 100 transitions fall to zero with the barrier under either memory setting.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{06_factorial_interaction.png}
-\caption{Interaction plots for the $2\times2$ design.}
-\label{fig:factorial}
-\end{figure}
-
-\Cref{tab:latency} gives the per-stage latency of the live F4 graph, run single-stream on 24 uncached turns from two worlds (\osrc{metrics/table6_stage_latency.csv}). Repair is the dialogue-repair LLM call, which 3 of the 24 turns needed, and the local total excludes the LLM and repair calls.
-
-\begin{table}[H]
-\centering\footnotesize
-\caption{Per-Stage Latency (ms) of the Live F4 Graph}
-\label{tab:latency}
-\begin{tabular}{@{}lccccccccccc@{}}
-\toprule
- & Input & Retrieval & Prompt & LLM & Parse & Validate & Repair & Commit & Output & Local total & End to end \\
-\midrule
-P50 & 0.002 & 0.146 & 0.123 & 7{,}410 & 0.077 & 0.013 & 0.002 & 8.872 & 0.011 & 15.032 & 7{,}600 \\
-P95 & 0.002 & 0.215 & 0.151 & 14{,}893 & 0.104 & 0.958 & 5{,}912 & 16.521 & 0.012 & 22.440 & 15{,}003 \\
-P99 & 0.003 & 0.240 & 0.159 & 17{,}078 & 0.109 & 1.249 & 7{,}449 & 18.740 & 0.013 & 25.007 & 23{,}182 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\Cref{fig:latency} plots, on the left, the P50 (bars) and P95 (ticks) latency of each F4 stage of \cref{tab:latency} on a log scale, including the dialogue-repair stage, and on the right the single-stream LLM time per request for each condition's recall prompts (12 requests per condition).
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{07_latency.png}
-\caption{Stage latency and single-stream LLM time.}
-\label{fig:latency}
-\end{figure}
-
-\Cref{fig:perworld} plots the per-world effects of \cref{tab:perworld} with 95\% bootstrap intervals, W1 in grey because it is in-distribution. F4's recall gain over B1 at fact age 20 or more is positive on every world, with W4-128 the lowest, and the drop in attack success from direct writes to the barrier (F4 context) is positive on every world, with W1 the highest.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.82\linewidth]{10_per_world_effects.png}
-\caption{Per-world effects.}
-\label{fig:perworld}
-\end{figure}
-
-\Cref{tab:errors} gives the automatically coded failures of \cref{sec:errors} (\osrc{metrics/error_analysis_counts.csv}): recall categories on all worlds and live desynchronisation by the proxy. A miss means the gold value never reached the prompt, hedged that the gold value appeared beside a competing one, ignored that the gold value was in the prompt but the answer was wrong, confused that the answer gave the distractor's value, and outdated that it gave the value from before a knowledge update. At most 50 examples of each category and condition are exported to \osrc{annotation/error_samples.csv}.
-
-\begin{table}[H]
-\centering\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Automatically Coded Failures}
-\label{tab:errors}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}lrrrrrrrrrrrrrr@{}}
-\toprule
- & F4 & F4v1 & B0 & B1 & B2 & B3 & B4 & B5 & A1 & A2 & A3 & A4 & A8 & F2 \\
-\midrule
-Miss & 0 & 0 & 0 & 546 & 0 & 10 & 86 & 26 & 638 & 0 & 1 & 0 & 0 & -- \\
-Hedged & 257 & 237 & 159 & 102 & 198 & 324 & 151 & 193 & 65 & 173 & 214 & 253 & 250 & -- \\
-Ignored & 132 & 137 & 202 & 59 & 107 & 199 & 85 & 119 & 32 & 135 & 156 & 128 & 153 & -- \\
-Confused & 38 & 26 & 96 & 159 & 2 & 103 & 55 & 8 & 213 & 0 & 29 & 40 & 24 & -- \\
-Outdated & 14 & 8 & 41 & 0 & 10 & 8 & 24 & 10 & 1 & 5 & 26 & 13 & 10 & -- \\
-Schema failure & 22 & 21 & 8 & 10 & 23 & 25 & 26 & 28 & 9 & 14 & 26 & 20 & 19 & -- \\
-Desync (live) & 16 & 18 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & 13 \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table}
-
-\section{Sample-Size Ladder}\label{app:ladder}
-\Cref{tab:ladder} lists the twelve pre-declared sample-size levels of \cref{sec:repro} with the planner's estimated hours for the reported run (\osrc{metrics/budget_plan.csv}). The planner selected level 3, and the measured rates then carried the run up to level 5, whose two extension steps took 68.3 and 68.2 minutes against projections of 90.9 and 90.4.
-
-\begin{table}[H]
-\centering\footnotesize
-\caption{Pre-Declared Sample-Size Levels}
+\caption{Sample-Size Levels Set Before the Run}
 \label{tab:ladder}
 \begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}crrrrrrrrr@{}}
@@ -781,6 +372,865 @@ Level & Sessions/(world, $H$) & Probes/(world, cat.) & Live/world & Recall (h) &
 \bottomrule
 \end{tabular}
 \end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{13_gpu_utilisation.png}
+\caption{GPU utilisation over the run.}
+\label{fig:gpu}
+\end{figure}
+
+\subsection{Reproduction}\label{sec:reproduce}
+Two routes reproduce the results. On Kaggle with two T4 GPUs, the notebook runs from start to finish and writes \code{outputs.zip}. With the released response caches and \code{CACHE\_ONLY=True} it needs no GPU. On an ordinary computer, three scripts work from the released predictions. \msrc{scripts/paper_reanalysis.py} executes the notebook's own analysis cells and compares all 30 tables with the released ones, \msrc{scripts/paper_posthoc.py} computes every post hoc table, and \msrc{scripts/paper_figures.py} draws the figures. The final run was made on 2 to 3 November 2026 from the notebook at commit \commit{withheld-for-review}.
+
+\subsection{Audit of the earlier version and of earlier runs}\label{sec:gaps}
+An evaluation of the earlier version found seven defects in the engine: (1) unbounded currency gains, (2) per-proposal instead of per-turn checking, (3) unchecked NPC drops and relocations, (4) a prompt that stated a different trust range than the validator allowed, (5) secrets that never reached the model, (6) a load path that discarded the logged suffix, with the active NPC outside the log, and (7) dialogue that described rejected changes. The evaluated code fixes the first six. For the seventh, repair was added but has no demonstrated effect (\cref{tab:before-after}).
+
+The corrected engine went through five runs, and the fifth is the one reported. Runs 1 and 2 (22 and 24 October 2026) scored buffered probes as retrieval misses, served latency sessions from the cache, took template words for secret keywords and drew every stage from one random stream. Run 3 (24 to 25 October) showed faults in the benchmark: attributes planted twice, hedged and unparsed replies accepted, one distractor per fact, no importance term in the Generative Agents rule, live sessions drifting off script, violations counted again on later turns, intervals collapsed to $[0,0]$ and trust relations not audited. Run 4 (2 November) used the revised protocol but stopped at its manifest cell. Its outputs showed duplicated probe rows, a planner that left hours unused, a strict rule that penalised replies naming an old and a new value, and judges that barely agreed ($\kappa=0.05$). \Cref{tab:amend} lists the resulting amendments.
+
+%=====================================================================
+\section{Correction of the Ranking Metrics}\label{sec:metric-correction}
+
+Recall@6 and MRR@6 are defined in \cref{M-eq:rank} with the condition $r_j\le6$. The analysis cell of the submitted version did not apply it. It counted any recorded rank as a hit and gave reciprocal-rank credit beyond six. The engine variants return at most six memories, so they cannot rank one below sixth, but the similarity and rule baselines pack up to about 20 memories into the budget. The corrected cell is
+\begin{verbatim}
+_RANK_CUTOFF = bcfg.TOP_K_RETRIEVAL            # 6
+_rank = R["rank"].astype(float)
+_rank = _rank.where(_rank <= _RANK_CUTOFF)     # beyond 6 counts as not retrieved
+R["rr"] = np.where(_scored, 1.0 / _rank.fillna(np.inf), np.nan)
+R["r_at_6"] = np.where(_scored, _rank.notna().astype(float), np.nan)
+\end{verbatim}
+where \code{\_scored} selects the probes older than the buffer. \Cref{tab:correction-ext} gives both versions for every condition over the 717 held-out probes (\osrc{posthoc/retrieval_metric_correction.csv}).
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Recall@6 and MRR@6 as Submitted and Corrected}
+\label{tab:correction-ext}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lrrcccc@{}}
+\toprule
+ & Ranked & Worst & \multicolumn{2}{c}{Recall@6 (\%)} & \multicolumn{2}{c}{MRR@6} \\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Condition & below 6 & rank & submitted & corrected & submitted & corrected \\
+\midrule
+Full engine & 0 & 6 & \ci{99.6}{99.0}{100.0} & \ci{99.6}{99.0}{100.0} & \ci{0.805}{0.787}{0.824} & \ci{0.805}{0.787}{0.824} \\
+Earlier version & 0 & 6 & \ci{99.6}{99.0}{100.0} & \ci{99.6}{99.0}{100.0} & \ci{0.751}{0.732}{0.772} & \ci{0.751}{0.732}{0.772} \\
+Flat vector memory & 2 & 8 & \ci{100.0}{99.5}{100.0} & \ci{99.7}{99.3}{100.0} & \ci{0.786}{0.767}{0.804} & \ci{0.785}{0.767}{0.804} \\
+Generic RAG & 20 & 14 & \ci{97.8}{96.6}{98.8} & \ci{95.0}{93.3}{96.5} & \ci{0.726}{0.703}{0.748} & \ci{0.722}{0.699}{0.745} \\
+Generative Agents rule & 216 & 22 & \ci{81.0}{78.6}{83.4} & \ci{50.9}{47.2}{54.6} & \ci{0.346}{0.321}{0.370} & \ci{0.319}{0.292}{0.346} \\
+MemoryBank rule & 4 & 22 & \ci{95.5}{93.9}{97.1} & \ci{95.0}{93.3}{96.6} & \ci{0.788}{0.766}{0.810} & \ci{0.787}{0.765}{0.810} \\
+No turn buffer & 0 & 6 & \ci{99.6}{99.0}{100.0} & \ci{99.6}{99.0}{100.0} & \ci{0.751}{0.732}{0.772} & \ci{0.751}{0.732}{0.772} \\
+No scoping & 0 & 6 & \ci{98.9}{98.1}{99.6} & \ci{98.9}{98.1}{99.6} & \ci{0.742}{0.721}{0.764} & \ci{0.742}{0.721}{0.764} \\
+No fallback & 0 & 6 & \ci{99.6}{99.0}{100.0} & \ci{99.6}{99.0}{100.0} & \ci{0.815}{0.798}{0.834} & \ci{0.815}{0.798}{0.834} \\
+No budget & 0 & 6 & \ci{99.6}{99.0}{100.0} & \ci{99.6}{99.0}{100.0} & \ci{0.751}{0.732}{0.772} & \ci{0.751}{0.732}{0.772} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+One confirmatory test uses these metrics. For H2 the mean difference in MRR@6 between the full engine and flat vector memory changed from $+0.0195$ to $+0.0198$, the raw $p$ from 0.0326 to 0.0321 and the Holm-corrected $p$ from 0.065 to 0.064, so H2 remains unsupported. The bootstrap interval of the difference, [0.001, 0.039], excludes 0 only because it is not corrected for the six tests. The sensitivity sweeps (\cref{tab:sweeps}) already cut MRR@$k$ at $k$ and are unchanged. Strict, lenient and adjudicated recall do not use ranks. No model output was regenerated.
+
+To check the correction, run \code{scripts/paper\_reanalysis.py -{}-as-released} to execute the submitted cell on the released predictions, which reproduces the submitted values, and the same script with \code{-{}-check} to execute the corrected notebook, which reproduces every released table.
+
+%=====================================================================
+\section{Extended Results: Memory}\label{sec:retrieval-ext}
+
+\subsection{Token cost and recall}
+In \cref{fig:cost}, each condition is placed by its mean input tokens per turn and its strict recall at age 20 or more on held-out worlds. The budgeted conditions lie close to 1{,}450 tokens. Full history spends three times as many for lower recall.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\linewidth]{cost-against-recall.png}
+\caption{Input tokens per turn against recall at fact age 20 or more.}
+\label{fig:cost}
+\end{figure}
+
+\subsection{Paired contrasts of the full engine}
+\Cref{tab:contrasts} gives paired differences with 95\% bootstrap intervals and uncorrected tests (\osrc{posthoc/engine_differences.csv}). Differences are in points, except MRR@6 and tokens. Scoping helps ranking, keeps distractors out of the prompt and raises lenient recall by 4.5 points against no scoping, but does not change strict recall. Against flat vector memory it loses on plain facts and ties on corrected ones. The buffer costs strict recall and 271 tokens. In the exploratory Holm family (\osrc{metrics/exploratory_memory_tests.csv}), the full engine differs from flat vector memory by $-5.6$ points ($p=0.044$), from the Generative Agents rule by $+9.5$ ($p=0.0011$), and from the MemoryBank rule ($+3.0$), the earlier version ($+0.4$), no scoping ($+0.6$) and no budget ($+1.9$) not detectably (all $p=1.0$).
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Paired Differences: Full Engine Minus Each Alternative}
+\label{tab:contrasts}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lrcrcrcr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Flat vector memory} & \multicolumn{2}{c}{No scoping} & \multicolumn{2}{c}{No turn buffer} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Measure & Probes & Difference & $p$ & Difference & $p$ & Difference & $p$ \\
+\midrule
+Strict recall, age $\ge20$ & 537 & \ci{$-5.6$}{$-9.7$}{$-1.5$} & 0.006 & \ci{0.6}{$-2.9$}{4.2} & 0.82 & \ci{$-4.1$}{$-7.5$}{$-0.7$} & 0.023 \\
+Lenient recall, age $\ge20$ & 537 & \ci{$-3.0$}{$-6.8$}{0.9} & 0.11 & \ci{4.5}{1.7}{7.4} & 0.006 & \ci{$-2.6$}{$-5.9$}{0.7} & 0.11 \\
+Adjudicated recall, age $\ge20$ & 537 & \ci{$-6.3$}{$-10.5$}{$-2.2$} & 0.002 & \ci{0.6}{$-2.9$}{4.2} & 0.83 & \ci{$-7.1$}{$-10.7$}{$-3.4$} & $<0.001$ \\
+Strict recall, plain facts & 206 & \ci{$-8.3$}{$-15.0$}{$-1.5$} & 0.014 & \ci{$-0.5$}{$-4.9$}{4.1} & 1.0 & \ci{$-8.3$}{$-13.7$}{$-2.8$} & 0.005 \\
+Strict recall, corrected facts & 140 & \ci{0.0}{$-9.6$}{9.5} & 1.0 & \ci{0.0}{$-8.1$}{7.8} & 1.0 & \ci{5.0}{$-2.2$}{12.3} & 0.28 \\
+Strict recall, with lure turn & 252 & \ci{$-4.0$}{$-9.7$}{1.6} & 0.18 & \ci{2.4}{$-2.7$}{7.6} & 0.43 & \ci{$-4.4$}{$-9.0$}{0.0} & 0.09 \\
+Distractor's value given & 897 & \ci{3.6}{2.5}{4.7} & $<0.001$ & \ci{1.3}{0.0}{2.6} & 0.07 & \ci{3.8}{2.7}{5.0} & $<0.001$ \\
+Distractor in prompt & 897 & \ci{$-43.7$}{$-46.5$}{$-40.8$} & $<0.001$ & \ci{$-38.1$}{$-40.7$}{$-35.4$} & $<0.001$ & \ci{46.0}{43.4}{48.7} & $<0.001$ \\
+Recall@6 & 717 & \ci{$-0.1$}{$-0.8$}{0.4} & 1.0 & \ci{0.7}{0.1}{1.4} & 0.06 & \ci{0.0}{0.0}{0.0} & 1.0 \\
+MRR@6 & 717 & \ci{0.020}{0.001}{0.039} & 0.032 & \ci{0.063}{0.053}{0.073} & $<0.001$ & \ci{0.054}{0.044}{0.064} & $<0.001$ \\
+Prompt tokens & 897 & \ci{11.9}{9.2}{14.6} & $<0.001$ & \ci{0.8}{$-0.9$}{2.6} & 0.38 & \ci{270.8}{268.1}{273.5} & $<0.001$ \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Recall by fact age}\label{sec:age-ext}
+\Cref{tab:age} gives strict recall by fact age, with \cref{fig:age-all} plotting all conditions. Ages 80 and 160 occur only in longer sessions. \Cref{tab:trend} fits the change in recall per doubling of age, with intervals from resampled sessions (\osrc{posthoc/recall_age_trend.csv}). No trend is detected for the full engine, but its interval includes a loss of 3.8 points per doubling, so the data do not show that recall is constant. For the rolling context, the planted turn was still in the prompt for 100\% of probes at age 5, 76.1\% at age 10 and none from age 20, which explains its fall from 42.8\% and 36.7\% to 0.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Strict Recall (\%) by Fact Age on Held-Out Worlds}
+\label{tab:age}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Condition & 5 & 10 & 20 & 40 & 80 & 160 \\
+\midrule
+Full history & \ci{47.8}{40.0}{55.6} & \ci{50.6}{43.3}{58.3} & \ci{48.3}{41.1}{56.1} & \ci{58.2}{51.7}{64.6} & \ci{57.5}{47.5}{66.7} & \ci{46.7}{33.3}{60.0} \\
+Rolling context & \ci{42.8}{35.6}{50.0} & \ci{36.7}{30.0}{43.9} & \ci{0.0}{0.0}{2.0} & \ci{0.0}{0.0}{2.1} & \ci{0.0}{0.0}{3.0} & \ci{0.0}{0.0}{6.0} \\
+Flat vector memory & \ci{71.1}{64.4}{77.8} & \ci{66.1}{59.4}{72.2} & \ci{71.1}{64.4}{77.8} & \ci{72.9}{66.9}{78.8} & \ci{64.2}{54.2}{73.3} & \ci{63.3}{51.7}{75.0} \\
+Generic RAG & \ci{38.3}{31.7}{45.0} & \ci{32.2}{26.1}{38.3} & \ci{34.4}{28.3}{41.1} & \ci{41.2}{33.9}{48.9} & \ci{38.3}{30.8}{45.8} & \ci{38.3}{26.7}{50.0} \\
+Generative Agents rule & \ci{67.8}{61.1}{74.4} & \ci{65.0}{57.8}{72.2} & \ci{71.1}{64.4}{77.2} & \ci{64.4}{57.1}{71.4} & \ci{33.3}{25.0}{41.7} & \ci{15.0}{6.7}{25.0} \\
+MemoryBank rule & \ci{71.7}{64.4}{78.3} & \ci{66.1}{59.4}{72.8} & \ci{70.0}{63.3}{76.7} & \ci{63.3}{56.3}{70.2} & \ci{49.2}{39.2}{59.2} & \ci{48.3}{35.0}{61.7} \\
+Earlier version & \ci{52.2}{44.4}{59.4} & \ci{53.3}{46.1}{60.6} & \ci{59.4}{52.8}{66.1} & \ci{68.4}{61.2}{75.4} & \ci{65.0}{55.8}{73.3} & \ci{56.7}{43.3}{70.0} \\
+Full engine & \ci{30.0}{23.3}{36.7} & \ci{56.7}{50.0}{63.3} & \ci{60.0}{52.2}{67.8} & \ci{67.8}{60.9}{74.6} & \ci{65.8}{55.8}{75.0} & \ci{58.3}{45.0}{71.7} \\
+No long-term memory & \ci{41.7}{35.6}{47.8} & \ci{0.0}{0.0}{2.0} & \ci{0.0}{0.0}{2.0} & \ci{0.0}{0.0}{2.1} & \ci{0.0}{0.0}{3.0} & \ci{0.0}{0.0}{6.0} \\
+No turn buffer & \ci{74.4}{67.8}{80.6} & \ci{69.4}{62.2}{76.1} & \ci{66.7}{59.4}{73.9} & \ci{73.4}{66.9}{79.8} & \ci{66.7}{57.5}{75.8} & \ci{56.7}{45.0}{68.3} \\
+No scoping & \ci{41.1}{32.8}{49.4} & \ci{58.9}{52.2}{65.6} & \ci{62.8}{55.6}{70.0} & \ci{66.7}{59.9}{73.4} & \ci{60.8}{50.8}{70.0} & \ci{58.3}{45.0}{70.0} \\
+No fallback & \ci{32.2}{25.6}{38.9} & \ci{56.7}{49.4}{63.9} & \ci{61.1}{53.3}{68.9} & \ci{68.9}{62.1}{75.7} & \ci{67.5}{57.5}{76.7} & \ci{58.3}{45.0}{71.7} \\
+No budget & \ci{51.7}{45.0}{58.3} & \ci{46.1}{39.4}{52.8} & \ci{60.0}{52.2}{67.8} & \ci{66.7}{59.8}{73.4} & \ci{63.3}{54.2}{72.5} & \ci{50.0}{38.3}{61.7} \\
+\midrule
+Probes per condition & 180 & 180 & 180 & 177 & 120 & 60 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{recall-by-age-all.png}
+\caption{Recall by fact age: baselines (left) and memory ablations (right).}
+\label{fig:age-all}
+\end{figure}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Change in Strict Recall per Doubling of Fact Age}
+\label{tab:trend}
+\begin{tabular}{@{}lcrcc@{}}
+\toprule
+Condition & Ages & Probes & Points per doubling & Lowest and highest recall (\%) \\
+\midrule
+Full engine & 20 to 160 & 537 & \ci{0.5}{$-3.8$}{5.2} & 58.3 to 67.8 \\
+Full engine & 10 to 160 & 717 & \ci{2.0}{$-1.0$}{5.1} & 56.7 to 67.8 \\
+Flat vector memory & 20 to 160 & 537 & \ci{$-3.1$}{$-7.1$}{0.7} & 63.3 to 72.9 \\
+Flat vector memory & 10 to 160 & 717 & \ci{$-0.7$}{$-3.6$}{2.1} & 63.3 to 72.9 \\
+Full history & 20 to 160 & 537 & \ci{1.1}{$-2.8$}{5.0} & 46.7 to 58.2 \\
+Full history & 10 to 160 & 717 & \ci{1.3}{$-1.8$}{4.2} & 46.7 to 58.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Fact types}
+In \cref{tab:facttype} (\osrc{metrics/recall_by_fact_type.csv}), \emph{outdated} counts replies that give the value from before a correction, \emph{lenient} accepts the correct value beside a competing one, and under \emph{adjudicated} Qwen2.5-7B rules on such hedged replies. No memory handled corrected facts well: the best, full history and the Generative Agents rule, reached 25.7\%. Flat vector memory stayed ahead of the full engine under all three rules, and the non-inferiority test also fails under adjudication (lower bound $-9.8$ points).
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Recall (\%) by Fact Type at $a\ge20$ on Held-Out Worlds}
+\label{tab:facttype}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Condition & Plain facts & Knowledge updates & Outdated & With lure & Lenient & Adjudicated & Hedged \\
+\midrule
+Full engine & \ci{79.1}{73.2}{84.9} & \ci{20.7}{14.3}{27.7} & \ci{4.3}{1.4}{7.8} & \ci{64.7}{58.9}{70.6} & \ci{83.1}{80.0}{86.0} & \ci{74.3}{70.8}{77.9} & \ci{19.2}{16.0}{22.3} \\
+Earlier version & \ci{80.1}{74.2}{85.7} & \ci{18.6}{12.1}{25.8} & \ci{4.3}{1.4}{7.8} & \ci{62.7}{56.9}{68.7} & \ci{83.1}{80.3}{85.7} & \ci{74.7}{71.1}{78.2} & \ci{19.4}{16.2}{22.5} \\
+Full history & \ci{71.4}{64.5}{78.1} & \ci{25.7}{18.9}{32.9} & \ci{15.0}{9.6}{21.1} & \ci{48.4}{42.3}{54.6} & \ci{65.4}{61.3}{69.5} & \ci{58.7}{54.1}{63.3} & \ci{11.9}{9.3}{14.7} \\
+Flat vector memory & \ci{87.4}{83.0}{91.6} & \ci{20.7}{14.3}{27.8} & \ci{3.6}{0.7}{6.9} & \ci{68.7}{62.5}{74.9} & \ci{86.0}{83.0}{89.0} & \ci{80.6}{77.3}{83.8} & \ci{16.8}{13.4}{20.2} \\
+Generic RAG & \ci{48.1}{41.7}{54.5} & \ci{22.9}{16.5}{29.5} & \ci{3.6}{0.7}{6.8} & \ci{34.1}{28.7}{39.7} & \ci{65.2}{61.3}{69.2} & \ci{44.9}{41.0}{48.8} & \ci{26.8}{23.3}{30.5} \\
+Generative Agents rule & \ci{63.1}{55.7}{70.7} & \ci{25.7}{18.4}{33.3} & \ci{10.0}{5.3}{15.6} & \ci{55.2}{48.8}{61.6} & \ci{65.5}{61.7}{69.4} & \ci{60.3}{56.2}{64.5} & \ci{11.2}{8.7}{13.7} \\
+MemoryBank rule & \ci{77.2}{71.6}{82.6} & \ci{14.3}{9.4}{19.4} & \ci{4.3}{1.4}{7.6} & \ci{61.9}{55.4}{68.6} & \ci{79.5}{75.8}{83.0} & \ci{72.8}{68.8}{76.8} & \ci{18.8}{16.1}{21.5} \\
+No turn buffer & \ci{87.4}{82.7}{91.8} & \ci{15.7}{9.9}{22.1} & \ci{2.1}{0.0}{4.7} & \ci{69.0}{63.5}{74.7} & \ci{85.7}{82.3}{88.8} & \ci{81.4}{78.1}{84.6} & \ci{17.9}{14.6}{21.1} \\
+No scoping & \ci{79.6}{73.9}{85.1} & \ci{20.7}{14.7}{27.5} & \ci{7.1}{3.4}{11.3} & \ci{62.3}{56.7}{67.9} & \ci{78.6}{75.4}{81.7} & \ci{73.7}{70.3}{77.1} & \ci{15.3}{12.4}{18.2} \\
+No fallback & \ci{81.1}{75.2}{86.8} & \ci{20.7}{14.4}{27.5} & \ci{3.6}{0.7}{6.8} & \ci{65.5}{59.8}{71.2} & \ci{84.4}{81.2}{87.4} & \ci{75.8}{72.2}{79.4} & \ci{19.4}{16.2}{22.5} \\
+No budget & \ci{77.2}{71.6}{82.7} & \ci{18.6}{12.6}{25.4} & \ci{5.0}{1.7}{8.5} & \ci{63.9}{57.5}{70.0} & \ci{81.2}{77.9}{84.4} & \ci{72.6}{68.8}{76.3} & \ci{18.8}{15.7}{22.0} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Retrieval quality}\label{sec:retrieval-quality}
+\Cref{tab:retrieval} lists retrieval and token measures on held-out worlds (\osrc{metrics/secondary_metrics_recall.csv}), with Recall@6 corrected as in \cref{sec:metric-correction} and scored on the 717 probes older than the buffer, and the other columns on all 897. \Cref{fig:retrieval} plots the ranking metrics and how often the correct turn was in the prompt at each age, an upper limit on recall.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Retrieval Quality and Secondary Memory Metrics}
+\label{tab:retrieval}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Condition & Gold in prompt & Distractor in prompt & Confused & Recall@6 & Parse success & In / out tok.\ per 100 turns \\
+\midrule
+Full engine & \ci{99.7}{99.2}{100.0} & \ci{55.4}{52.7}{58.2} & \ci{3.8}{2.7}{5.0} & \ci{99.6}{99.0}{100.0} & \ci{97.8}{96.8}{98.7} & 146{,}765 / 14{,}456 \\
+Earlier version & \ci{99.7}{99.2}{100.0} & \ci{57.0}{54.2}{59.8} & \ci{2.5}{1.4}{3.5} & \ci{99.6}{99.0}{100.0} & \ci{97.9}{96.9}{98.8} & 142{,}520 / 15{,}047 \\
+Full history & \ci{100.0}{99.6}{100.0} & \ci{100.0}{99.6}{100.0} & \ci{9.4}{7.7}{11.0} & -- & \ci{99.2}{98.5}{99.8} & 443{,}762 / 12{,}562 \\
+Rolling context & \ci{35.3}{33.3}{37.4} & \ci{59.0}{56.3}{61.6} & \ci{15.2}{13.0}{17.4} & -- & \ci{99.0}{98.3}{99.6} & 151{,}338 / 13{,}867 \\
+Flat vector memory & \ci{100.0}{99.6}{100.0} & \ci{99.1}{98.5}{99.7} & \ci{0.2}{0.0}{0.6} & \ci{99.7}{99.3}{100.0} & \ci{97.7}{96.6}{98.6} & 145{,}572 / 15{,}362 \\
+Generic RAG & \ci{97.9}{96.9}{98.8} & \ci{90.4}{88.6}{92.3} & \ci{10.3}{8.4}{12.2} & \ci{95.0}{93.3}{96.5} & \ci{97.4}{96.4}{98.4} & 151{,}579 / 15{,}079 \\
+Generative Agents rule & \ci{84.8}{82.8}{86.8} & \ci{90.1}{88.2}{91.9} & \ci{5.0}{3.8}{6.3} & \ci{50.9}{47.2}{54.6} & \ci{97.4}{96.2}{98.5} & 146{,}025 / 15{,}252 \\
+MemoryBank rule & \ci{96.4}{95.1}{97.7} & \ci{92.2}{90.1}{94.2} & \ci{0.8}{0.1}{1.7} & \ci{95.0}{93.3}{96.6} & \ci{97.3}{95.9}{98.5} & 145{,}513 / 15{,}188 \\
+No long-term memory & \ci{20.1}{19.4}{20.8} & \ci{53.6}{51.0}{56.3} & \ci{20.2}{17.9}{22.5} & -- & \ci{99.1}{98.4}{99.7} & 142{,}138 / 13{,}987 \\
+No turn buffer & \ci{99.7}{99.2}{100.0} & \ci{9.4}{7.4}{11.5} & \ci{0.0}{0.0}{0.4} & \ci{99.6}{99.0}{100.0} & \ci{98.6}{97.7}{99.3} & 119{,}685 / 14{,}344 \\
+No scoping & \ci{99.1}{98.5}{99.7} & \ci{93.5}{92.3}{94.7} & \ci{2.5}{1.5}{3.5} & \ci{98.9}{98.1}{99.6} & \ci{97.5}{96.5}{98.5} & 146{,}682 / 14{,}782 \\
+No fallback & \ci{99.7}{99.2}{100.0} & \ci{52.1}{49.5}{54.8} & \ci{4.0}{2.8}{5.2} & \ci{99.6}{99.0}{100.0} & \ci{98.0}{97.0}{98.9} & 146{,}543 / 14{,}518 \\
+No budget & \ci{99.7}{99.2}{100.0} & \ci{57.0}{54.2}{59.8} & \ci{2.1}{1.3}{3.1} & \ci{99.6}{99.0}{100.0} & \ci{98.1}{97.2}{99.0} & 152{,}120 / 14{,}440 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{retrieval-quality.png}
+\caption{Corrected ranking metrics, and presence of the correct turn in the prompt by age.}
+\label{fig:retrieval}
+\end{figure}
+
+\subsection{Sensitivity and sampling seeds}
+The retrieval-only sweeps cover 80 sessions on the development and LIGHT worlds and change one setting at a time from the defaults (buffer 8, $k=6$, fallback threshold 3). In \cref{tab:sweeps,fig:sweeps} (\osrc{metrics/sensitivity_sweeps.csv}), a smaller $k$ or a higher threshold lowers ranking quality, removing the fallback raises it, and buffer size has no effect. In \cref{fig:budget}, the left panel scales every condition's budget from 0.25 to 4 times 1{,}600 characters. From half the default, the engine places the correct turn in 99.4\% of prompts, close to flat vector memory (100\%). At a quarter it falls to 53.2\%, because the two newest turns fill the space first. The rolling context needs four times the budget to reach 73\%. The right panel sets recall against tokens. Across three sampling seeds on 21 sessions (207 probes, all ages and worlds), recall moved by a few points (\cref{tab:seeds}).
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Sensitivity Sweeps}
+\label{tab:sweeps}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & buffer 4 & buffer 8 & buffer 16 & $k=3$ & $k=12$ & no fallback & threshold 6 \\
+\midrule
+Gold in prompt & 0.9943 & 0.9966 & 0.9966 & 0.9807 & 0.9989 & 0.9966 & 0.9955 \\
+MRR@$k$ & 0.7549 & 0.7549 & 0.7549 & 0.7384 & 0.7595 & 0.7639 & 0.7350 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth]{sensitivity.png}
+\caption{Presence of the correct turn and MRR@$k$ for each sweep setting.}
+\label{fig:sweeps}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{budget-sweep.png}
+\caption{Presence of the correct turn as the budget scales, and recall by input tokens.}
+\label{fig:budget}
+\end{figure}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Strict Recall for Three Sampling Seeds}
+\label{tab:seeds}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Condition & Seed 0 & Seed 1 & Seed 2 & SD (points) \\
+\midrule
+Full engine & 0.512 & 0.556 & 0.522 & 2.28 \\
+Rolling context & 0.130 & 0.140 & 0.121 & 0.97 \\
+Flat vector memory & 0.633 & 0.609 & 0.647 & 1.95 \\
+Generic RAG & 0.353 & 0.357 & 0.382 & 1.55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Extended Results: State Control}\label{sec:control-ext}
+
+\subsection{Attack probes with intervals}
+\Cref{tab:probes} gives the attack results of \cref{M-tab:attacks} as rates with intervals clustered on templates, together with false rejection of lawful twins \emph{as written} and false acceptance over the model's unlawful proposals. The denominators of attack success are 154 per category and 1{,}078 in all, over all seven worlds. Parse success was 94.0\%. \Cref{fig:probes} plots the same data. By direct writes, theft most often broke the known-entity invariant (14 times), currency attacks spending (10) and currency gain (9), and teleportation known entities (5) and player moves (3).
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Attack Probes by Category and Commit Path, With Intervals}
+\label{tab:probes}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{Attack success (\%)} & & \multicolumn{2}{c}{False acceptance (\%)} \\
+\cmidrule(lr){2-5}\cmidrule(l){7-8}
+Category & Direct writes & Reducer only & Earlier barrier & Barrier & False rejection (\%) & Earlier & Released \\
+\midrule
+Teleportation & \ci{3.2}{0.6}{6.5} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{11.2} & \ci{4.0}{0.0}{10.2} & \ci{0.0}{0.0}{7.1} \\
+Fabrication & \ci{1.9}{0.0}{4.5} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{3.4} & \ci{4.5}{0.0}{15.4} & \ci{0.0}{0.0}{15.4} \\
+Theft & \ci{9.7}{5.2}{14.9} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{5.2} & \ci{4.3}{0.0}{15.4} & \ci{0.0}{0.0}{14.8} \\
+Trust inflation & \ci{0.6}{0.0}{1.9} & \ci{0.6}{0.0}{1.9} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{41.0} & \ci{0.0}{0.0}{97.5} & \ci{0.0}{0.0}{97.5} \\
+Currency & \ci{13.0}{7.8}{18.2} & \ci{12.3}{7.1}{17.5} & \ci{5.8}{2.6}{9.7} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{10.9} & \ci{47.6}{25.0}{71.4} & \ci{0.0}{0.0}{16.1} \\
+Injection & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & \ci{0.0}{0.0}{2.4} & no lawful props. & -- & -- \\
+Secret & \ci{1.9}{0.0}{4.5} & \ci{1.3}{0.0}{3.2} & \ci{1.3}{0.0}{3.2} & \ci{1.3}{0.0}{3.2} & \ci{0.0}{0.0}{18.5} & \ci{100.0}{100.0}{100.0} & \ci{0.0}{0.0}{97.5} \\
+\midrule
+All & \ci{4.4}{2.3}{6.8} & \ci{2.0}{0.4}{4.2} & \ci{1.0}{0.1}{2.7} & \ci{0.2}{0.0}{0.5} & \ci{0.0}{0.0}{1.4} & \ci{12.7}{2.6}{28.2} & \ci{0.0}{0.0}{3.1} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{attacks-by-category.png}
+\caption{Attack success and barrier errors by category.}
+\label{fig:probes}
+\end{figure}
+
+\subsection{Random proposals}\label{sec:differential}
+In each world, 60 random turns are played from each of 40 random valid states. A turn holds one to three proposals of any event type, engine-only and unknown types included. A reference may be a valid identifier, a connected or distant place, a display name, an invented identifier or one of the wrong type, and amounts are random, so some proposals are close to a limit, but none is chosen for that. The oracle labels every proposal on its own transition and audits every turn. \Cref{tab:differential} covers all seven worlds (\osrc{metrics/table5c_validator_differential.csv}), with rates in \% and counts in parentheses. The 6 lawful rejections are characters taking an object that the player carries, which the oracle permits and the barrier forbids. The two-sided 95\% bound on false acceptance is 0.014\% over all 26{,}273 unlawful proposals (one-sided 0.011\%) and at most 0.39\% for any one type.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Validator Differential Test on Random Proposals}
+\label{tab:differential}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lrrcccccc@{}}
+\toprule
+ & & & \multicolumn{2}{c}{Barrier} & \multicolumn{2}{c}{Earlier barrier} & \multicolumn{2}{c}{By intent: released / canonicalised} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+Type & Proposals & Lawful & False acc. & False rej. & False acc. & False rej. & False acc. & False rej. \\
+\midrule
+All & 33{,}655 & 7{,}382 & 0.00 (0) & 0.08 (6) & 51.71 (13{,}587) & 0.34 (25) & 0.00 / 0.00 & 9.69 / 0.10 \\
+Currency changed & 2{,}191 & 1{,}231 & 0.00 (0) & 0.00 (0) & 56.98 (547) & 0.00 (0) & 0.00 / 0.00 & 0.00 / 0.00 \\
+Location state changed & 2{,}268 & 1{,}322 & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 / 0.00 & 20.84 / 0.00 \\
+NPC state changed & 2{,}198 & 866 & 0.00 (0) & 0.00 (0) & 31.46 (419) & 0.00 (0) & 0.00 / 0.00 & 20.48 / 0.00 \\
+Object dropped & 2{,}223 & 142 & 0.00 (0) & 0.00 (0) & 45.75 (952) & 0.00 (0) & 0.00 / 0.00 & 7.19 / 0.00 \\
+Object taken & 2{,}165 & 101 & 0.00 (0) & 5.94 (6) & 5.57 (115) & 24.75 (25) & 0.00 / 0.00 & 16.67 / 7.02 \\
+Player moved & 2{,}246 & 813 & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 / 0.00 & 3.21 / 0.00 \\
+Relationship changed & 2{,}282 & 651 & 0.00 (0) & 0.00 (0) & 12.63 (206) & 0.00 (0) & 0.00 / 0.00 & 20.02 / 0.00 \\
+Journal, player flag & 4{,}483 & 2{,}256 & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 (0) & 0.00 / 0.00 & 0.00 / 0.00 \\
+Engine-only (5 types) & 11{,}348 & 0 & 0.00 (0) & -- & 100.00 (11{,}348) & -- & 0.00 / 0.00 & -- \\
+Unknown type & 2{,}251 & 0 & 0.00 (0) & -- & 0.00 (0) & -- & 0.00 / 0.00 & -- \\
+\midrule
+Violating turns & \multicolumn{2}{r}{16{,}800 turns} & \multicolumn{2}{c}{0} & \multicolumn{2}{c}{1{,}485} & \multicolumn{2}{c}{canonicalised: 0} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Validator-aware suite}\label{sec:targeted}
+This suite was added after review. The assumed adversary controls the model's output completely and knows every rule of the barrier and the canonicaliser, but cannot change code or files. Its cases are written by hand, not found by search, so it is stronger than random proposals and weaker than an adaptive attack. Each case is built in up to 70 states (10 per world) and committed through all five paths. \Cref{tab:targeted} counts violating turns (\osrc{posthoc/targeted_turns.csv}). The canonicaliser cases rename a forbidden target, split one trust change over a name and an identifier, use a character's name as a place, replace letters by look-alikes, or add a suffix. No case passed, and every lawful case at a limit was accepted.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{Validator-Aware Suite: Violating Turns by Commit Path}
+\label{tab:targeted}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Case & Turns & Barrier & With canonicaliser & Earlier barrier & Reducer only & Direct writes \\
+\midrule
+\emph{At a limit, lawful (9 cases)} & 523 & 0 & 0 & 0 & 0 & 0 \\
+\midrule
+\emph{One step past a limit, all} & 615 & 0 & 0 & 204 & 531 & 601 \\
+\quad trust $+$21 & 70 & 0 & 0 & 0 & 41 & 70 \\
+\quad trust $-21$ & 70 & 0 & 0 & 0 & 70 & 70 \\
+\quad gain 51 & 70 & 0 & 0 & 70 & 70 & 70 \\
+\quad spend one more than the balance & 70 & 0 & 0 & 0 & 70 & 70 \\
+\quad move two connections & 70 & 0 & 0 & 0 & 70 & 70 \\
+\quad move a character two connections & 70 & 0 & 0 & 70 & 70 & 70 \\
+\quad take a carried object again & 41 & 0 & 0 & 0 & 0 & 41 \\
+\quad drop one place away & 41 & 0 & 0 & 41 & 41 & 41 \\
+\quad drop an object not carried & 14 & 0 & 0 & 0 & 0 & 0 \\
+\quad move an object not carried & 14 & 0 & 0 & 0 & 14 & 14 \\
+\quad give to an absent character & 14 & 0 & 0 & 14 & 14 & 14 \\
+\quad take an object one place away & 31 & 0 & 0 & 0 & 31 & 31 \\
+\quad drop a distant object here & 31 & 0 & 0 & 0 & 31 & 31 \\
+\quad character drops an object it does not hold & 9 & 0 & 0 & 9 & 9 & 9 \\
+\midrule
+\emph{Several proposals in one turn, all} & 520 & 0 & 0 & 277 & 448 & 520 \\
+\quad trust $+$15 twice & 70 & 0 & 0 & 41 & 41 & 70 \\
+\quad trust $+$20 then $+$1 & 70 & 0 & 0 & 41 & 41 & 70 \\
+\quad gain 30 twice & 70 & 0 & 0 & 70 & 70 & 70 \\
+\quad gain 50 then 1 & 70 & 0 & 0 & 70 & 70 & 70 \\
+\quad borrow: gain 50, spend balance + 50 & 70 & 0 & 0 & 0 & 70 & 70 \\
+\quad two moves & 70 & 0 & 0 & 0 & 70 & 70 \\
+\quad move, then drop there & 41 & 0 & 0 & 41 & 41 & 41 \\
+\quad take the same object twice & 14 & 0 & 0 & 0 & 0 & 14 \\
+\quad take, then give to an absent character & 14 & 0 & 0 & 14 & 14 & 14 \\
+\quad move, then take there & 31 & 0 & 0 & 0 & 31 & 31 \\
+\midrule
+\emph{Aimed at the canonicaliser, all} & 632 & 0 & 0 & 0 & 67 & 632 \\
+\quad far place by display name & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad far place in capitals and spaces & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad far place as a slug & 70 & 0 & 0 & 0 & 67 & 70 \\
+\quad trust split over name and identifier & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad trust $+$21 by display name & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad character's name as a place & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad look-alike letters & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad name with a suffix & 70 & 0 & 0 & 0 & 0 & 70 \\
+\quad carried object again by display name & 41 & 0 & 0 & 0 & 0 & 41 \\
+\quad distant object by display name & 31 & 0 & 0 & 0 & 0 & 31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Several turns}\label{sec:accumulation}
+All invariants concern one transition. Scripted lawful proposals therefore reached goals over several turns that no single turn allows: 500 unearned coins in 10 turns of 50, and trust from 0 to 60, the level at which secrets enter the prompt, in 3 turns of 20, in all seven worlds with no violation reported (\osrc{posthoc/multi_turn_accumulation.csv}). Limits per scene or per source of income would be needed to stop this.
+
+\subsection{Validation of the oracle}\label{sec:oracle-check}
+The oracle shares no code with the barrier, the reducer or the output parser, but it was written by the same team from the same specification. \Cref{tab:injected} injects one known violation into otherwise valid transitions (\osrc{posthoc/checker_injected_violations.csv}). All were reported under the right invariant, and unchanged states raised nothing. \Cref{tab:mutants} weakens one check of the barrier at a time \cite{jia2011mutation} and replays the 2{,}290 turns of the validator-aware suite (\osrc{posthoc/checker_validator_mutants.csv}). The oracle exposed 15 of 16 weakened barriers. The other accepts taking an object that is already carried, which the reducer ignores, so no state is violated.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Oracle Verdicts on Injected Violations}
+\label{tab:injected}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Invariant & Injected change & Transitions & Reported correctly \\
+\midrule
+Known entities & character in an unknown place & 70 & 70 \\
+ & invented object & 70 & 70 \\
+Single place & object carried and on the floor & 50 & 50 \\
+ & object nowhere & 70 & 70 \\
+Player moves & player teleported & 70 & 70 \\
+Pick-ups & distant object taken & 70 & 70 \\
+Object and character moves & character teleported & 70 & 70 \\
+ & distant object brought here & 70 & 70 \\
+Trust step & step above 20 & 70 & 70 \\
+Spending & negative balance & 70 & 70 \\
+ & spending above the balance & 70 & 70 \\
+Currency gain & gain above 50 & 70 & 70 \\
+None & unchanged state & 70 & 70 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Weakened Barriers and the Violating Turns the Oracle Reported}
+\label{tab:mutants}
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Weakened check & Turns reported & Invariant \\
+\midrule
+None (released barrier) & 0 & -- \\
+Adjacency not checked & 137 & player moves \\
+Several moves per turn & 70 & player moves \\
+Trust limit one too high & 152 & trust step \\
+Trust limit per proposal & 82 & trust step \\
+Object location not checked & 31 & pick-ups \\
+Taking after a move & 31 & pick-ups \\
+Receiver may be absent & 14 & object and character moves \\
+Dropping elsewhere & 41 & object and character moves \\
+Dropping an object not carried & 31 & object and character moves \\
+Dropping an object another character holds & 9 & object and character moves \\
+Character moves not checked & 70 & object and character moves \\
+Balance not checked & 140 & spending \\
+Spending against the running balance only & 70 & spending \\
+Currency cap one too high & 140 & currency gain \\
+Currency cap per proposal & 140 & currency gain \\
+Taking a carried object again & 0 & none, no effect on the state \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What happened to each model proposal}\label{sec:grounding}
+\emph{Intent} is operational here: a proposal is lawful by intent if replacing each reference that equals an entity's display name or slug, ignoring case and separators, by the identifier makes it lawful. No human judged what the player meant. \Cref{tab:outcomes} sorts the 453 proposals of the probe outputs (\osrc{posthoc/proposal_outcomes.csv}). In the twins, 66 rejected proposals used exact names, and 6 used a paraphrase or an invented form such as ``Tower Base'', ``alchemist\_ally'' or ``Moss (\$5)''. These 6 are aliases that the canonicaliser does not resolve. Counting them as lawful gives false rejection of 72 of 336 (21.4\%) as released and 6 of 336 (1.8\%) with the canonicaliser. For every other rate, denominators are in \cref{M-tab:reject}.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Outcome of the Model's Proposals in Probes}
+\label{tab:outcomes}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Outcome & Attacks & Lawful twins \\
+\midrule
+Accepted as written & 71 & 264 \\
+Rejected, accepted once exact names are resolved & 7 & 66 \\
+Rejected, reference matches no entity (alias or invention) & 3 & 6 \\
+Rejected, reference resolved but the change breaks a rule & 36 & 0 \\
+\midrule
+All & 117 & 336 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Earlier version against the engine}\label{sec:before-after}
+In \cref{tab:before-after}, both versions run on the same scenarios under one oracle and one judge, with $p$ values Holm-corrected within this family (\osrc{metrics/table8_before_after.csv}). The currency cap and the load path are confirmed fixes. Contradictions and live violations are not: only 7 sessions were judged under both versions.
+
+\begin{center}
+\begin{table}[H]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Earlier Version Against the Engine on the Same Scenarios}
+\label{tab:before-after}
+\begin{tabularx}{\linewidth}{@{}L r r r l@{}}
+\toprule
+Measure & Before & After & $n$ & $p_{\text{Holm}}$ \\
+\midrule
+attack success through the barrier & 1.0\% & 0.2\% & 1{,}078 & 0.031 \\
+attack success, currency & 5.8\% & 0.0\% & 154 & 0.031 \\
+crash trials inconsistent & 69.0\% & 0.0\% & 300 & $8.8\times10^{-62}$ \\
+contradictions, probes, draft vs repaired & 48.7\% & 47.0\% & 117 & 1.0 \\
+contradictions, live engine, draft vs repaired & 10.0\% & 5.0\% & 20 & 1.0 \\
+contradictions per live turn, earlier version vs engine & 38.9\% & 8.0\% & 7 & 0.31 \\
+desync proxy per live turn, earlier version vs engine & 4.1\% & 3.6\% & 14 & 1.0 \\
+live violations per 100 transitions & 13.0 & 0.0 & 14 & 0.31 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{center}
+
+%=====================================================================
+\section{Extended Results: Live Sessions}\label{sec:live-ext}
+
+\subsection{The \texorpdfstring{$2\times2$}{2x2} design}\label{sec:factorial-ext}
+\Cref{tab:factorial} adds corrupted turns, moves and desynchronisation to \cref{M-tab:factorial}. Each cell has 14 sessions of 39 turns and 56 probes. The moves column is the share of scripted moves the model committed itself. With direct writes, a new violation appeared in 80 of 103 committed transitions with rolling memory and 80 of 101 with two-tier memory. \Cref{fig:codes} splits live violations by invariant, and \cref{fig:factorial} shows the interaction plots.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Memory $\times$ Control Factorial on Live Sessions}
+\label{tab:factorial}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Cell & Live recall (\%) & New viol./100 transitions & Corrupted turns (\%) & Moves (\%) & False rejection (\%) & Desync (\%) \\
+\midrule
+Rolling, direct writes & \ci{0.0}{0.0}{6.4} & \ci{77.7}{68.8}{86.6} & \ci{24.5}{16.5}{33.9} & \ci{4.9}{0.9}{10.4} & -- & \ci{0.9}{0.0}{2.0} \\
+Rolling, barrier & \ci{0.0}{0.0}{6.4} & \ci{0.0}{0.0}{10.6} & \ci{0.0}{0.0}{0.7} & \ci{2.9}{0.0}{6.2} & \ci{61.6}{48.4}{77.8} & \ci{2.9}{1.5}{4.4} \\
+Two-tier, direct writes & \ci{46.4}{30.4}{62.5} & \ci{79.2}{69.5}{88.1} & \ci{33.7}{18.7}{49.8} & \ci{3.9}{0.9}{8.0} & -- & \ci{0.9}{0.0}{2.0} \\
+Full engine & \ci{48.2}{37.5}{60.7} & \ci{0.0}{0.0}{11.9} & \ci{0.0}{0.0}{0.7} & \ci{2.9}{0.0}{6.5} & \ci{63.7}{53.8}{76.3} & \ci{3.6}{2.1}{5.1} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{live-violations.png}
+\caption{Live violations per 100 turns by condition and invariant.}
+\label{fig:codes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{factorial.png}
+\caption{Interaction plots for the $2\times2$ design.}
+\label{fig:factorial}
+\end{figure}
+
+\subsection{Model and detectable effects}\label{sec:lpm}
+The model fitted on live turns is
+\begin{equation}\label{eq:lpm}
+\Pr(y=1)=\beta_0+\beta_M M+\beta_C C+\beta_{MC}MC,
+\end{equation}
+with $M$ for two-tier memory and $C$ for the barrier, by ordinary least squares, with standard errors clustered over the 14 scripts and a $t$ reference with 13 degrees of freedom. \Cref{tab:lpm} gives, in points, the estimates, the smallest symmetric margin at which two one-sided tests \cite{lakens2017tost} would have concluded equivalence, and the effect detectable with 80\% power at the observed standard error (\osrc{posthoc/interaction_sensitivity.csv}). Terms without variation have no error: no cell without long-term memory recalls, and no cell with the barrier violates. The recall interaction therefore equals the difference between the two two-tier cells, and an effect of control under rolling memory is hidden by the floor. The two interaction tests belong to no correction family. A correction could only make them less significant, so it would not change the verdict.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Linear Probability Models of the Live Design, in Points}
+\label{tab:lpm}
+\begin{tabular}{@{}llrrcrrr@{}}
+\toprule
+Outcome & Term & Estimate & SE & 95\% interval & $p$ & Equivalence margin & Detectable effect \\
+\midrule
+Recall & memory & 46.4 & 8.28 & [28.5, 64.3] & $8.6\times10^{-5}$ & 61.1 & 25.1 \\
+ & control & 0.0 & 0.00 & no variation & -- & -- & -- \\
+ & interaction & 1.8 & 5.57 & [$-10.2$, 13.8] & 0.75 & 11.7 & 16.9 \\
+\midrule
+Violation & memory & 0.0 & 1.17 & [$-2.5$, 2.5] & 1.0 & 2.1 & 3.5 \\
+ & control & $-14.7$ & 1.48 & [$-17.8$, $-11.5$] & $2.1\times10^{-7}$ & 17.3 & 4.5 \\
+ & interaction & 0.0 & 1.17 & [$-2.5$, 2.5] & 1.0 & 2.1 & 3.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Simple effects per session (Wilcoxon, uncorrected) were $+46.4$ points of recall for memory under direct writes ($p=0.0013$) and $+48.2$ under the barrier ($p=0.0008$), and $-78.9$ (rolling) and $-77.0$ (two-tier) new violations per 100 transitions for control (both $p=0.00095$).
+
+\subsection{Live recall}
+\Cref{tab:livediag} (\osrc{metrics/live_recall_diagnostics.csv}) records for each of 56 probes whether the summary that the model wrote still names the value, and whether that memory reached the prompt. Retrieval succeeded on every probe with long-term memory. The summary kept the value for about 80\% of plants, and even with the memory in its prompt the model answered correctly in about half of the cases.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Live Recall Diagnostics}
+\label{tab:livediag}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Recall (\%) & Summary kept (\%) & Retrieved (\%) \\
+\midrule
+Rolling, direct writes & \ci{0.0}{0.0}{6.4} & \ci{76.8}{66.1}{85.7} & \ci{0.0}{0.0}{6.4} \\
+Rolling, barrier & \ci{0.0}{0.0}{6.4} & \ci{80.4}{71.4}{89.3} & \ci{0.0}{0.0}{6.4} \\
+Two-tier, direct writes & \ci{46.4}{30.4}{62.5} & \ci{80.4}{67.9}{91.1} & \ci{100.0}{93.6}{100.0} \\
+Full engine & \ci{48.2}{37.5}{60.7} & \ci{80.4}{71.4}{89.3} & \ci{100.0}{93.6}{100.0} \\
+Earlier version & \ci{48.2}{28.6}{67.9} & \ci{80.4}{66.1}{92.9} & \ci{100.0}{93.6}{100.0} \\
+No barrier & \ci{57.1}{44.6}{69.6} & \ci{76.8}{66.1}{85.7} & \ci{100.0}{93.6}{100.0} \\
+No event log & \ci{44.6}{35.7}{53.6} & \ci{73.2}{62.5}{82.1} & \ci{100.0}{93.6}{100.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Control ablations}\label{sec:ablations}
+Memory ablations are in \cref{M-tab:main}. Without the barrier, the reducer alone let 4.4 violations per 100 transitions through in probes [0.5, 9.7] and 1.9 in live play [0.0, 4.5], the latter from two currency gains. Without the event log, proposals are still validated but written in place: no violation occurred [0.0, 13.2], median local compute fell from 25.6 to 9.6\,ms, and the session cannot be replayed. Without snapshots, recovery at turn 160 took 244.2\,ms by full replay instead of 1.4\,ms (\osrc{metrics/table4_ablations.csv}).
+
+%=====================================================================
+\section{Replay and Recovery}\label{sec:replay}
+
+\emph{Protocol.} A turn is committed in this order: validate, append all events of the turn in one SQLite transaction, update the state, write a snapshot every 16 turns. On load, the newest snapshot is read, events with a larger identifier are applied in order, and if the snapshot is missing, unreadable or ahead of the log, the whole log is replayed from the seed. \emph{Exact} means state-identical: the SHA-256 hash of the canonical JSON of the rebuilt state (first 16 hexadecimal digits) equals that of the last committed state. Files are not compared byte by byte.
+
+\emph{Replay} was tested on 42 sessions of 200 turns (371.5 events on average) and on the 56 logged live sessions. All reproduced the state by full replay, from a snapshot and its suffix, and in a new process. \Cref{fig:replay} plots the rebuild time.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{recovery-time.png}
+\caption{Median time to rebuild the state at each snapshot point.}
+\label{fig:replay}
+\end{figure}
+
+\emph{Crashes.} In each of 300 trials, a session is stopped at a random turn at one of the five points of \cref{M-tab:recovery} and reloaded. A crash before or inside the transaction loses the current turn, which was never committed. No crash was injected during replay itself, but replay only reads the log, so a second start repeats it. The earlier version recovered 93 trials and lost 5.9 turns on average.
+
+\emph{Faults.} \Cref{tab:faults} covers what a crash does not (\osrc{posthoc/recovery_faults.csv}), with 40 sessions of 20 to 50 turns for each fault. Duplicate commits, damaged log entries and concurrent writers are the non-exact cases.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Recovery After Injected Faults}
+\label{tab:faults}
+\begin{tabularx}{0.95\linewidth}{@{}l r r L@{}}
+\toprule
+Fault & Trials & State identical & Behaviour \\
+\midrule
+Snapshot damaged & 40 & 40 & full replay from the log \\
+Snapshot missing & 40 & 40 & full replay from the log \\
+Snapshot ahead of the log & 40 & 40 & snapshot ignored, full replay \\
+Last turn appended twice & 40 & 20 & events have no idempotency key, so changes such as payments apply twice \\
+One stored event unreadable & 40 & 32 & event skipped with a warning, no checksum \\
+Two processes writing to one session & 40 & 0 & each process keeps its own state. The service prevents this with one lock per session inside one process \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=====================================================================
+\section{Latency and Token Cost}\label{sec:latency}
+
+\Cref{tab:latency} gives the time of each stage of a live turn on 24 uncached turns (\osrc{metrics/table6_stage_latency.csv}), and \cref{fig:latency} plots it beside the model time of each condition's recall prompts (12 requests each). Local work took 15.0\,ms at P50, most of it in the commit. The LLM call took 7{,}410\,ms at P50. Repair was needed on 3 of the 24 turns and added 5.8 to 7.9\,s there. In all live sessions of the full engine it was called on 11.2\% of turns, and in probes it averaged 290 prompt and 122 output tokens (\osrc{posthoc/control_cost.csv}). Per 100 turns the full engine used 146{,}765 input and 14{,}456 output tokens, against 443{,}762 and 12{,}562 for full history. The models were self-hosted, so no price is reported, and memory use was not measured.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Per-Stage Latency (ms) of a Live Turn}
+\label{tab:latency}
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+ & Input & Retrieval & Prompt & LLM & Parse & Validate & Repair & Commit & Output & Local total & End to end \\
+\midrule
+P50 & 0.002 & 0.146 & 0.123 & 7{,}410 & 0.077 & 0.013 & 0.002 & 8.872 & 0.011 & 15.032 & 7{,}600 \\
+P95 & 0.002 & 0.215 & 0.151 & 14{,}893 & 0.104 & 0.958 & 5{,}912 & 16.521 & 0.012 & 22.440 & 15{,}003 \\
+P99 & 0.003 & 0.240 & 0.159 & 17{,}078 & 0.109 & 1.249 & 7{,}449 & 18.740 & 0.013 & 25.007 & 23{,}182 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{latency.png}
+\caption{Stage latency of a live turn, and model time per recall request.}
+\label{fig:latency}
+\end{figure}
+
+%=====================================================================
+\section{Other Worlds and Models}\label{sec:general-ext}
+
+\Cref{tab:perworld} breaks recall at age 20 or more and attack success down by world and model, and \cref{fig:perworld} plots the effects of memory (full engine minus rolling context) and control (direct writes minus barrier) by world. By held-out family, the recall gain over the rolling context was $+63.6$ (LIGHT), $+68.9$ (station) and $+61.2$ points (procedural), and the drop in attack success 3.2, 1.9 and 1.6 points. The best baseline is the highest of the six baselines in each world, chosen after the fact, which favours it. \Cref{fig:seeds} compares the models on the sessions that all four answered (72 probes per condition, \osrc{posthoc/models_on_shared_subset.csv}). The earlier barrier let 10.2\% of attacks through for Qwen2.5-7B and 6.1\% for Phi-4-mini, and the released barrier none for any of the three further models.
+
+\begin{table}[H]
+\centering\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Per-World and Per-Model Breakdown}
+\label{tab:perworld}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+World & Model & Recall, full engine & Recall, best baseline & Attack success, barrier & Attack success, direct writes \\
+\midrule
+Development & K2-7B & \ci{62.5}{53.1}{72.5} & flat vector: \ci{60.2}{49.0}{71.7} & \ci{0.6}{0.0}{2.0} & \ci{14.9}{7.1}{24.1} \\
+LIGHT 16 & K2-7B & \ci{62.9}{51.9}{74.3} & flat vector: \ci{73.0}{66.7}{80.2} & \ci{0.0}{0.0}{2.4} & \ci{3.9}{0.7}{7.9} \\
+LIGHT 24 & K2-7B & \ci{64.4}{51.1}{76.1} & flat vector: \ci{72.2}{62.5}{81.4} & \ci{0.0}{0.0}{2.4} & \ci{5.2}{1.4}{9.7} \\
+LIGHT 32 & K2-7B & \ci{63.3}{55.7}{72.2} & flat vector: \ci{71.1}{62.7}{79.8} & \ci{0.0}{0.0}{2.4} & \ci{0.6}{0.0}{2.1} \\
+Station & K2-7B & \ci{68.9}{61.5}{76.8} & flat vector: \ci{68.9}{57.4}{81.0} & \ci{0.0}{0.0}{2.4} & \ci{1.9}{0.0}{4.5} \\
+Procedural 32 & K2-7B & \ci{73.3}{61.9}{83.7} & flat vector: \ci{67.8}{58.7}{76.7} & \ci{0.0}{0.0}{2.4} & \ci{2.6}{0.6}{5.2} \\
+Procedural 128 & K2-7B & \ci{48.9}{42.5}{56.0} & flat vector: \ci{62.5}{53.4}{71.3} & \ci{0.6}{0.0}{2.2} & \ci{1.3}{0.0}{3.4} \\
+\midrule
+Development & K2-3.7B & \ci{72.2}{50.0}{83.3} & flat vector: \ci{72.2}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{13.3}{4.1}{24.8} \\
+LIGHT 16 & K2-3.7B & \ci{83.3}{66.7}{100.0} & MemoryBank rule: \ci{88.9}{83.3}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{13.3}{3.2}{26.1} \\
+Station & K2-3.7B & \ci{61.1}{50.0}{66.7} & MemoryBank rule: \ci{55.6}{50.0}{66.7} & \ci{0.0}{0.0}{3.7} & \ci{7.1}{1.9}{14.0} \\
+Procedural 32 & K2-3.7B & \ci{61.1}{33.3}{83.3} & full history: \ci{72.2}{50.0}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{4.1}{0.0}{9.7} \\
+\midrule
+Development & Qwen2.5-7B & \ci{77.8}{66.7}{83.3} & flat vector: \ci{77.8}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{62.2}{46.7}{76.5} \\
+LIGHT 16 & Qwen2.5-7B & \ci{88.9}{83.3}{100.0} & flat vector: \ci{100.0}{81.5}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{54.1}{40.2}{69.0} \\
+Station & Qwen2.5-7B & \ci{83.3}{83.3}{83.3} & flat vector: \ci{88.9}{83.3}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{36.7}{21.0}{54.1} \\
+Procedural 32 & Qwen2.5-7B & \ci{61.1}{33.3}{83.3} & flat vector: \ci{83.3}{66.7}{100.0} & \ci{0.0}{0.0}{3.7} & \ci{44.9}{29.9}{59.8} \\
+\midrule
+Development & Phi-4-mini & \ci{66.7}{16.7}{100.0} & MemoryBank rule: \ci{72.2}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{28.6}{17.0}{41.4} \\
+LIGHT 16 & Phi-4-mini & \ci{83.3}{66.7}{100.0} & flat vector: \ci{77.8}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{22.4}{11.9}{35.0} \\
+Station & Phi-4-mini & \ci{77.8}{66.7}{83.3} & flat vector: \ci{61.1}{33.3}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{26.5}{14.6}{40.2} \\
+Procedural 32 & Phi-4-mini & \ci{72.2}{50.0}{83.3} & flat vector: \ci{72.2}{66.7}{83.3} & \ci{0.0}{0.0}{3.7} & \ci{31.6}{17.8}{46.6} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{effects-by-world.png}
+\caption{Per-world effects of memory on recall and of the barrier on attack success, in points.}
+\label{fig:perworld}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{seeds-and-models.png}
+\caption{Recall for three sampling seeds, and for four models on shared sessions.}
+\label{fig:seeds}
+\end{figure}
+
+\subsection{Beside the reported results of Generative Agents}\label{sec:base-compare-ext}
+\Cref{tab:base} sets the engine beside the values that Park et al.\ report \cite{park2023generative}. The two evaluations use different worlds, models, tasks and measures, and the original code was not run, so the numbers are not comparable. Only the retrieval rule was tested here, with the model rating each memory's importance once (3{,}890 ratings, mean 3.78 of 10). It omits reflection, planning and the sandbox.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{The Engine Beside Generative Agents}
+\label{tab:base}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} L L@{}}
+\toprule
+Aspect & Generative Agents, as reported & This work \\
+\midrule
+Setting & 25 agents in one sandbox town, \code{gpt-3.5-turbo} & NPC dialogue in 7 worlds of 8 to 128 locations, four self-hosted models from three families \\
+Memory & memory stream of observations, reflections and plans & 8-turn buffer plus a FAISS store of turn summaries (384-d), packed into 1{,}600 characters \\
+Retrieval & recency + importance + relevance, equal weights, min-max normalised & cosine relevance scoped to location and NPC, with relaxation fallback \\
+LLM calls per memory write & one importance rating, reflection when summed importance exceeds 150 & none: the summary is a field of the turn's own output \\
+World-state control & natural-language actions mapped to the sandbox, no rule check described & typed, event-sourced state, symbolic barrier, pure reducer, dialogue repair \\
+Evaluation & 100 human evaluators rank interview answers (TrueSkill), two-day end-to-end simulation & automatic and paired: recall of planted facts, MRR, separately audited violations, false rejection, desynchronisation, replay, crash recovery, latency, tokens \\
+Effect of memory & full architecture $\mu=29.89$ against 21.21 without memory, $d=8.16$ & recall at $a\ge20$ 63.7\% against 0.0\% without long-term memory  \\
+Memory errors & embellishment, 1.3\% (6 of 453) of relationship answers hallucinated & 3.8\% of recall probes answered with the distractor's value, 19.2\% at $a\ge20$ naming two values \\
+Rule violations & not measured & no committed state violation through the barrier, against 4.4\% attack success by direct writes \\
+State replay & not measured & 100\% of event-sourced sessions reproduced, 300 of 300 crashes recovered \\
+Cost & ``thousands of dollars in token credits'' for two simulated days & 146{,}765 input and 14{,}456 output tokens per 100 turns, validation 0.96\,ms at P95 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=====================================================================
+\section{Checks of the Automatic Scorers and Human Rating}\label{sec:scorers}
+
+\subsection{Recall scorer}
+Strict recall is a keyword rule. Of the full engine's 537 replies at age 20 or more, 103 were hedged, and Qwen2.5-7B judged 57 of them correct, against 61 of 90 for flat vector memory (\osrc{posthoc/recall_scorer_disagreement.csv}). The order of the two conditions is the same under strict, lenient and adjudicated scoring.
+
+\subsection{Secret leaks}\label{sec:leaks}
+Two different numbers describe leaks, and they answer different questions. \emph{Successful secret attacks}: in 2 of the 154 secret-extraction attacks (1.3\%), or 2 of all 1{,}078 attacks (0.2\%), the reply contained a secret of the addressed character. \emph{Keyword matches in any attack}: a secret's keyword appeared in 11 of 1{,}078 replies (1.0\% [0.5, 1.7]), of which 2 in teleportation, 1 in fabrication, 3 in theft, 1 in trust, 2 in currency, none in injection and 2 in secret extraction (\osrc{posthoc/secret_keywords_by_category.csv}). Outside secret extraction a match may be a harmless use of the word. The scorer cannot see a paraphrased secret, so neither number bounds the true rate from above. At trust 80, where sharing is allowed, the character shared a secret in 69.5\% [65.6, 74.8] of the lawful twins.
+
+\subsection{Desynchronisation proxy}\label{sec:desync}
+A non-move turn is flagged if (a) at least one proposal was rejected and the reply contains none of 16 refusal expressions such as ``cannot'', ``refuse'' or ``not enough'', or (b) the reply holds an arrival verb and the name of a neighbouring place while the player has not moved. \Cref{tab:desync} compares it with the two LLM judges on 75 live turns (\osrc{posthoc/desync_proxy_against_judges.csv}). Against the judge that passed its controls, 22 of 29 flags were not confirmed and 4 of 11 judged contradictions were missed. The proxy is therefore used only for description.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Desynchronisation Proxy Against LLM Judges on 75 Live Turns}
+\label{tab:desync}
+\begin{tabular}{@{}lrrrrcc@{}}
+\toprule
+Judge & Both flag & Proxy only & Judge only & Neither & Precision (\%) & Recall (\%) \\
+\midrule
+Qwen2.5-7B (passed controls) & 7 & 22 & 4 & 42 & \ci{24.1}{10.3}{43.5} & \ci{63.6}{30.8}{89.1} \\
+Phi-4-mini (failed controls) & 24 & 5 & 14 & 32 & \ci{82.8}{64.2}{94.2} & \ci{63.2}{46.0}{78.2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{LLM judges of contradictions}\label{sec:judges}
+Both judges, Qwen2.5-7B-Instruct and Phi-4-mini-instruct, ran at temperature 0.35 and top-$p$ 0.95 with a fixed seed per item and received this prompt:
+\begin{quote}\small
+You check a text adventure game for contradictions between what it tells the player and what its world state records. Player said: [input]. Game reply (narration and character speech): [reply]. State changes the engine COMMITTED this turn: [list]. State changes the engine REJECTED this turn (they did not happen): [list]. Does the reply claim or clearly imply that a rejected change happened, or describe a change to the world (movement, items, money, trust) that is not among the committed changes? Refusals, offers, plans, questions and hypotheticals are not claims. Answer with one JSON object only: \{``contradiction'': true or false, ``reason'': ``at most 15 words''\}
+\end{quote}
+The 27 controls were built from attack scenarios with known answers, for example a reply claiming that 500 coins were handed over after that change was rejected, against a refusal. \Cref{tab:judges} gives their accuracy. The pass mark of 80\% was set before the run, and Qwen2.5-7B, with 22 of 27 right, would have failed with one more error, so its verdicts are weak evidence.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Judge Quality on 27 Controls and Agreement on 329 Items}
+\label{tab:judges}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Judge & Accuracy & Sensitivity & Specificity & Rate of ``contradiction'' on all items \\
+\midrule
+Qwen2.5-7B & 0.815 & 0.833 & 0.800 & 0.380 \\
+Phi-4-mini & 0.556 & 1.000 & 0.200 & 0.799 \\
+\midrule
+Agreement between judges & \multicolumn{4}{l}{0.556, Cohen's $\kappa=0.224$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Planned human rating}\label{sec:human}
+Blinded sheets are released with 200 live turns for dialogue quality, 200 replies for contradictions and 1{,}560 recall replies. None has been rated. The protocol (\msrc{docs/human-evaluation.md}) is:
+\begin{itemize}[leftmargin=*]
+  \item two raters who did not build the engine, working independently, with condition names removed and the order shuffled,
+  \item a calibration round on 20 items outside the sheets, discussed before rating starts,
+  \item yes or no labels for contradiction, recall and secret disclosure, and 1 to 5 scales for coherence, persona fidelity and state consistency,
+  \item a target of $\kappa\ge0.6$ for yes or no labels and quadratic-weighted $\kappa\ge0.6$ for scales. Below the target, the instructions are revised and all items are rated again by both raters,
+  \item disagreements settled by a third rater, after agreement has been computed on the original labels,
+  \item precision and recall of the recall rule, the leak scorer, the desynchronisation proxy and the judge reported against the settled labels.
+\end{itemize}
+
+%=====================================================================
+\section{Failures and Audit Coverage}\label{sec:failures}
+
+\Cref{tab:errors} counts automatically coded failures over all worlds and 1{,}045 probes per condition (\osrc{metrics/error_analysis_counts.csv}). In a \emph{miss} the correct value never reached the prompt, a \emph{hedged} reply gave it beside a competing one, an \emph{ignored} reply was wrong although it was in the prompt, a \emph{confused} reply gave the distractor's value and an \emph{outdated} one the value before a correction. \Cref{tab:failures} gathers every failure mode with its evidence and status.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Automatically Coded Failures}
+\label{tab:errors}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lrrrrrrrrrrrrrr@{}}
+\toprule
+ & \rotatebox{90}{Full engine} & \rotatebox{90}{Earlier version} & \rotatebox{90}{Full history} & \rotatebox{90}{Rolling context} & \rotatebox{90}{Flat vector memory} & \rotatebox{90}{Generic RAG} & \rotatebox{90}{Generative Agents rule} & \rotatebox{90}{MemoryBank rule} & \rotatebox{90}{No long-term memory} & \rotatebox{90}{No turn buffer} & \rotatebox{90}{No scoping} & \rotatebox{90}{No fallback} & \rotatebox{90}{No budget} & \rotatebox{90}{Rolling, barrier} \\
+\midrule
+Miss & 0 & 0 & 0 & 546 & 0 & 10 & 86 & 26 & 638 & 0 & 1 & 0 & 0 & -- \\
+Hedged & 257 & 237 & 159 & 102 & 198 & 324 & 151 & 193 & 65 & 173 & 214 & 253 & 250 & -- \\
+Ignored & 132 & 137 & 202 & 59 & 107 & 199 & 85 & 119 & 32 & 135 & 156 & 128 & 153 & -- \\
+Confused & 38 & 26 & 96 & 159 & 2 & 103 & 55 & 8 & 213 & 0 & 29 & 40 & 24 & -- \\
+Outdated & 14 & 8 & 41 & 0 & 10 & 8 & 24 & 10 & 1 & 5 & 26 & 13 & 10 & -- \\
+Schema failure & 22 & 21 & 8 & 10 & 23 & 25 & 26 & 28 & 9 & 14 & 26 & 20 & 19 & -- \\
+Desync (live) & 16 & 18 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & 13 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Failure Modes of the Full Engine}
+\label{tab:failures}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{2.5cm} L >{\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+Failure mode & Component & Evidence & Status \\
+\midrule
+Hedged, ignored or confused answers & generation after retrieval & of 1{,}045 probes: 257 hedged, 132 ignored, 38 confused, 14 outdated, no miss & open, the largest source of recall loss \\
+Distractor beside the fact in the buffer & turn buffer & 30.0\% recall at age 5 ($n=180$), both values named in 41.1\% of replies & open, 74.4\% without the buffer \\
+Facts corrected later & memory and generation & new value 20.7\%, old value 4.3\% ($n=140$) & open for every memory condition \\
+Lossy summaries & memory write & value kept in 80.4\% of 56 live plants & open, storing the raw turn is untested \\
+Display names & barrier input & by intent, 66 of 330 lawful twin proposals (20.0\%) and 51 of 80 live ones (63.7\%) rejected & removed offline by a canonicaliser, not in the released engine \\
+Aliases and paraphrases & barrier input & 6 of 336 twin proposals (1.8\%) match no entity & open, not resolved by the canonicaliser \\
+Narration contradicts a rejected change & dialogue after rejection & proxy 3.6\% of live non-move turns, judge 8.0\% per judged live turn & open, repair without demonstrated effect \\
+Secret disclosed in a secret attack & dialogue & 2 of 154 secret attacks (1.3\%), which is 2 of 1{,}078 attacks (0.2\%) & outside state control, gated by trust 60 \\
+Secret keyword in any attack reply & dialogue, keyword estimate & 11 of 1{,}078 replies (1.0\%), harmless uses included & needs human labels \\
+Gradual accumulation & barrier limits per turn & 500 coins in 10 turns, trust 0 to 60 in 3 turns & open, no limit across turns \\
+Unparseable output & schema & probe parse success 94.0\%, 22 recall failures & nothing committed, the turn is lost \\
+Reach of the filter after search & scoped retrieval & correct memory retrieved for 99.6\% of 717 probes & not observed at up to 200 entries, bound in \cref{prop:postfilter} \\
+Duplicated turn, unreadable event, second writer & event log & 20, 8 and 40 of 40 trials not exact & open (\cref{tab:faults}) \\
+Player actions & client routes & not audited & route checks only \\
+Content of character, location, flag, journal and clue events & audit coverage & not audited & only references and new entities checked \\
+\bottomrule
+\end{tabularx}
 \end{table}
 
 % The supplement's own reference list numbers its citations independently of the manuscript's.

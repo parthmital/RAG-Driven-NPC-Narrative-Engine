@@ -1,0 +1,7 @@
+fault,trials,state identical
+snapshot damaged,40,40
+snapshot missing,40,40
+snapshot ahead of the log,40,40
+last turn appended twice,40,20
+one stored event unreadable,40,32
+two writers on one session,40,0

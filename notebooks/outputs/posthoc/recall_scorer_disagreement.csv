@@ -1,0 +1,14 @@
+condition,probes,strict (%),lenient (%),hedged replies,"hedged, judged correct"
+Proposed (dual-tier + barrier),537,63.7,83.1,103,57
+Proposed before revision (Review-02),537,63.3,83.1,104,61
+B0 Full history,537,53.4,65.4,64,28
+"B1 Rolling, B",537,0.0,0.0,0,0
+B2 Vector memory,537,69.3,86.0,90,61
+B3 Generic RAG,537,38.0,65.2,144,37
+B4 Scored memory stream (Generative Agents),537,54.2,65.5,60,33
+B5 Forgetting-curve memory (MemoryBank),537,60.7,79.5,101,65
+A1 No long-term memory,537,0.0,0.0,0,0
+A2 No short-term buffer,537,67.8,85.7,96,73
+A3 No scoping,537,63.1,78.6,82,57
+A4 No fallback,537,64.8,84.4,104,59
+"A8 No budget (F4 retrieval, unpacked context)",537,61.8,81.2,101,58

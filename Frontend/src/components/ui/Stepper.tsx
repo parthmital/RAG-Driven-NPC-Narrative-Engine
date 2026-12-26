@@ -28,7 +28,7 @@ export function Stepper({
 		onChange(String(Math.min(max, Math.max(min, base + delta))));
 	};
 	const buttonClass =
-		"inline-flex size-11 fine:size-9 shrink-0 items-center justify-center press rounded-md border bg-raised/40 text-muted hover:border-faint hover:text-text active:bg-raised disabled:opacity-40";
+		"inline-flex size-11 shrink-0 items-center justify-center transition-colors duration-150 border border-faint/60 text-muted hover:border-faint hover:text-text active:bg-raised disabled:opacity-40";
 
 	return (
 		<div className="flex items-center gap-2">
@@ -60,7 +60,7 @@ export function Stepper({
 						step(e.key === "ArrowUp" ? 1 : -1);
 					}
 				}}
-				className={cn(inputClass, "w-20 text-center tabular-nums")}
+				className={cn(inputClass, "w-16 px-1 text-center tabular-nums")}
 			/>
 			<button
 				type="button"

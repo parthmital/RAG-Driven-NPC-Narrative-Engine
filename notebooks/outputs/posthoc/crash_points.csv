@@ -1,0 +1,6 @@
+crash point,trials,corrected: state identical,earlier: state identical,earlier: mean turns lost
+torn_snapshot,50,50,1,8.3
+after_snapshot,63,63,63,0.0
+before_events,70,70,12,6.8
+after_events,49,49,3,9.6
+mid_transaction,68,68,14,6.0

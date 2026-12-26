@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -13,6 +14,12 @@ from core.snapshot import write_atomic
 log = logging.getLogger(__name__)
 
 SAVE_TYPES = ("manual", "auto")
+# Session ids name folders on disk, so only the uuid4 form the manager creates is accepted.
+_SESSION_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+class InvalidSaveIdError(ValueError):
+    """A save id that this engine could not have issued."""
 
 
 def sessions_dir() -> Path:
@@ -20,6 +27,9 @@ def sessions_dir() -> Path:
 
 
 def session_dir(session_id: str) -> Path:
+    """Folder of one session. The only place a client-supplied id becomes a path."""
+    if not _SESSION_ID.fullmatch(session_id):
+        raise InvalidSaveIdError("Invalid session id")
     return sessions_dir() / session_id
 
 

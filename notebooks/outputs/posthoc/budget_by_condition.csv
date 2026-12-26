@@ -1,0 +1,14 @@
+condition,"prompt tokens, mean","prompt tokens, P95","memory and history characters, mean","memory and history characters, max","memory and history tokens, mean","memories, mean","output tokens, mean"
+Proposed (dual-tier + barrier),1468,1565,1412,1599,403,4.0,145
+Proposed before revision (Review-02),1425,1510,1622,2091,456,5.4,150
+B0 Full history,4438,8823,12072,32398,3373,0.0,126
+"B1 Rolling, B",1513,1615,1516,1599,448,0.0,139
+B2 Vector memory,1456,1558,1533,1600,391,19.6,154
+B3 Generic RAG,1516,1617,1567,1600,451,11.3,151
+B4 Scored memory stream (Generative Agents),1460,1561,1535,1600,395,19.3,153
+B5 Forgetting-curve memory (MemoryBank),1455,1556,1534,1600,390,19.6,152
+A1 No long-term memory,1421,1504,1186,1483,356,0.0,140
+A2 No short-term buffer,1197,1297,437,686,132,5.4,143
+A3 No scoping,1467,1569,1409,1599,402,4.4,148
+A4 No fallback,1465,1564,1400,1599,400,3.6,145
+"A8 No budget (F4 retrieval, unpacked context)",1521,1606,1622,2091,456,5.4,144

@@ -1,0 +1,14 @@
+invariant,injected change,transitions,reported correctly,also reports another invariant
+O1,character in an unknown place,70,70,70
+O1,invented object,70,70,0
+O2,object carried and on the floor,50,50,0
+O2,object nowhere,70,70,0
+O3,player teleported,70,70,0
+O4,distant object taken,70,70,0
+O5,character teleported,70,70,0
+O5,distant object brought here,70,70,0
+O6,trust step above 20,70,70,0
+O7,negative balance,70,70,0
+O7,spending above the balance,70,70,0
+O8,gain above 50,70,70,0
+none,unchanged state,70,70,0

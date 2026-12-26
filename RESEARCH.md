@@ -1,7 +1,58 @@
 # Research Notes
 
-Purpose: dated evidence behind the paper's literature, venue, and dependency decisions. Read when: choosing or revisiting a library, reference, venue, or approach.
-Last verified: 2026-11-17.
+Purpose: dated evidence behind the paper's literature, venue, dependency, and design decisions. Read when: choosing or revisiting a library, reference, venue, or approach.
+Last verified: 2026-12-26.
+
+## Revision of the paper after peer review (2026-12-26)
+
+**Brief.** Revise the paper after peer review without new GPU runs.
+
+**Findings.**
+
+- Recall@6 and MRR@6 had no cutoff at rank 6 in the notebook. The tables were recomputed from the released predictions.
+- The submitted text said that the rolling context held 401 tokens. It was capped at 1,600 characters like the other conditions. 401 is a calibration mean of the engine.
+- Equivalence needs a margin and an interval inside it (Lakens, 2017), so a non-significant interaction is now reported with the effects the design could detect.
+- Mutation testing (Jia and Harman, 2011) is the reference for checking the oracle with weakened barriers.
+
+**Decision.** Reposition the paper as an evaluation, name conditions in words, replace "pre-registered" with "specified before the final run", and mark all added analyses as post hoc.
+
+**Open.** Human ratings, a live run with the canonicaliser, and larger models remain undone. The paper names them as limits.
+
+**Sources.** [Lakens 2017](https://doi.org/10.1177/1948550617697177), [Jia and Harman 2011](https://doi.org/10.1109/TSE.2010.62), [IEEE ToG submission guidelines](https://www.transactions.games/submit/submission-guidelines).
+
+## Frontend redesign (2026-12-22)
+
+**Brief.** Choose the look, typefaces, and reusable parts for a full redesign of the game interface, with no change to the API, the stack, or the keyboard and touch support. The owner asked for something classic, like Prince of Persia, Assassin's Creed Origins, or God of War.
+
+**Scope.** Two rounds of web searches on 22 December 2026, the npm registry, and the installed packages. Search summaries were read, not every linked page. No source gave a screen-by-screen breakdown of the three interfaces, so their palette and ornament are followed from general knowledge.
+
+**Findings.**
+
+- Assassin's Creed Origins dropped the mini-map for a lighter HUD, to keep attention on the setting.
+- Players on Steam found the menus of God of War (2018) easier to read than the busier ones of Ragnarok. That is anecdotal, but it supports restraint.
+- `corner-shape: bevel` belongs to a property that Caniuse lists in Chrome and Edge from version 139. Its tables disagree on Firefox. Other browsers fall back to `border-radius`.
+- Cinzel, Alegreya, and Alegreya Sans are on npm through Fontsource under the SIL Open Font License 1.1.
+- React dialogue packages (`react-dialogue-tree`, `react-npc-dialogue`) play scripted dialogue boxes. Neither description covers free text input with several addressees.
+
+**Decision.** Borrow the cinematic menu style: dark panels, gold hairlines, and few controls. Adopt the three Fontsource families. Keep the existing store, `ChoiceGroup`, and `Modal`. Build the map chart, because eight places in a tree need about 70 lines of layout, not a graph library.
+
+**Superseded.** A first version showed people as flasks in Persian niches. The owner found it not classic enough. A second version had a palace drawn in SVG behind every screen and corners bevelled with `corner-shape`. Both were removed for a plainer look that is the same on every device and browser.
+
+**Sources.** [Origins director on the removed mini-map](https://player.one/assassins-creed-origins-map-hallucinations-release-date-trailer-gameplay-leak-94858), [Steam discussion of the God of War menus](https://steamcommunity.com/app/2322010/discussions/0/4840896594186720944), [corner-shape, Caniuse](https://caniuse.com/mdn-css_properties_corner-shape_scoop), [react-dialogue-tree](https://www.skypack.dev/view/react-dialogue-tree), [react-npc-dialogue](https://github.com/willf668/react-npc-dialogue).
+
+## Dependency upgrades and browser tests (2026-12-22)
+
+**Brief.** Remove the known vulnerabilities in the dependencies and add end-to-end tests, without changing the evaluated engine or dropping Node 20.
+
+**Findings.**
+
+- `npm audit` reported 27 vulnerabilities in `Frontend` and 1 at the root. `pip-audit` reported 20 findings in `.venv`. After the upgrades both report none.
+- LangGraph 1.x runs the existing turn graph unchanged: the backend tests and the browser tests pass on 1.3.5. The notebook keeps its own pins (LangGraph 0.6.11), so the published results are not affected.
+- Vitest 5 would drop the Node 20 range that `Frontend/package.json` supports, so Vitest 4 is used.
+
+**Decision.** Adopt LangGraph 1.x, langchain-core 1.x, React Router 7, and Vitest 4. Adopt Playwright with axe-core for browser tests, because one tool covers the built app, phone emulation, keyboard input, and accessibility rules. Adopt Fontsource packages in place of Google Fonts.
+
+**Sources.** `npm audit` and `pip-audit` runs of 2026-12-22, package manifests, and local test runs. Two-worker and three-worker timings come from the backend's request log on the same day.
 
 ## Final submission revision of the paper (checked 2026-11-17)
 

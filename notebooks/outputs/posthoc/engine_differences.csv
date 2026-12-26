@@ -1,0 +1,43 @@
+metric,comparison,n,first,second,difference,low,high,p
+"strict recall, age 20+",full engine - flat vector,537,63.687,69.274,-5.587,-9.653,-1.509,0.0063516239199018
+"strict recall, age 20+",full engine - no scoping,537,63.687,63.128,0.559,-2.93,4.197,0.8243132151052083
+"strict recall, age 20+",full engine - no recent-turn buffer,537,63.687,67.784,-4.097,-7.477,-0.712,0.02298259190715704
+"lenient recall, age 20+",full engine - flat vector,537,83.054,86.034,-2.98,-6.783,0.903,0.1092954297773143
+"lenient recall, age 20+",full engine - no scoping,537,83.054,78.585,4.469,1.673,7.4,0.006309827313666047
+"lenient recall, age 20+",full engine - no recent-turn buffer,537,83.054,85.661,-2.607,-5.904,0.716,0.10885696440971612
+"adjudicated recall, age 20+",full engine - flat vector,537,74.302,80.633,-6.331,-10.467,-2.156,0.0020493292522852694
+"adjudicated recall, age 20+",full engine - no scoping,537,74.302,73.743,0.559,-2.885,4.159,0.8340810393049415
+"adjudicated recall, age 20+",full engine - no recent-turn buffer,537,74.302,81.378,-7.076,-10.662,-3.383,0.00015615831700632914
+"strict recall, plain facts",full engine - flat vector,206,79.126,87.379,-8.252,-15.026,-1.523,0.0137181850586785
+"strict recall, plain facts",full engine - no scoping,206,79.126,79.612,-0.485,-4.902,4.145,1.0
+"strict recall, plain facts",full engine - no recent-turn buffer,206,79.126,87.379,-8.252,-13.706,-2.765,0.004551384132355452
+"strict recall, corrected facts",full engine - flat vector,140,20.714,20.714,0.0,-9.589,9.459,1.0
+"strict recall, corrected facts",full engine - no scoping,140,20.714,20.714,0.0,-8.088,7.752,1.0
+"strict recall, corrected facts",full engine - no recent-turn buffer,140,20.714,15.714,5.0,-2.174,12.319,0.28104151505976915
+"outdated answers, corrected facts",full engine - flat vector,140,4.286,3.571,0.714,-3.974,5.304,1.0
+"outdated answers, corrected facts",full engine - no scoping,140,4.286,7.143,-2.857,-6.871,0.775,0.2890625
+"outdated answers, corrected facts",full engine - no recent-turn buffer,140,4.286,2.143,2.143,0.0,4.878,0.25
+"strict recall, with a lure turn",full engine - flat vector,252,64.683,68.651,-3.968,-9.705,1.606,0.18392482137699062
+"strict recall, with a lure turn",full engine - no scoping,252,64.683,62.302,2.381,-2.691,7.57,0.42959050784338615
+"strict recall, with a lure turn",full engine - no recent-turn buffer,252,64.683,69.048,-4.365,-8.98,0.0,0.08953107893466952
+"confused with a distractor, all ages",full engine - flat vector,897,3.79,0.223,3.567,2.483,4.682,4.0745362639427185e-09
+"confused with a distractor, all ages",full engine - no scoping,897,3.79,2.453,1.338,0.0,2.589,0.06524533522315325
+"confused with a distractor, all ages",full engine - no recent-turn buffer,897,3.79,0.0,3.79,2.652,4.972,1.1641532182693481e-10
+"distractor in prompt, all ages",full engine - flat vector,897,55.407,99.108,-43.701,-46.468,-40.832,1.9579824721478153e-116
+"distractor in prompt, all ages",full engine - no scoping,897,55.407,93.534,-38.127,-40.7,-35.402,1.9254426269159417e-101
+"distractor in prompt, all ages",full engine - no recent-turn buffer,897,55.407,9.365,46.042,43.434,48.655,9.454570104612593e-125
+"gold in prompt, all ages",full engine - flat vector,897,99.666,100.0,-0.334,-0.765,0.0,0.25
+"gold in prompt, all ages",full engine - no scoping,897,99.666,99.108,0.557,0.113,1.091,0.0625
+"gold in prompt, all ages",full engine - no recent-turn buffer,897,99.666,99.666,0.0,0.0,0.0,1.0
+Recall@6,full engine - flat vector,717,99.582,99.721,-0.139,-0.801,0.427,1.0
+Recall@6,full engine - no scoping,717,99.582,98.884,0.697,0.142,1.357,0.0625
+Recall@6,full engine - no recent-turn buffer,717,99.582,99.582,0.0,0.0,0.0,1.0
+MRR@6,full engine - flat vector,717,0.805,0.785,0.02,0.001,0.039,0.03205928238120843
+MRR@6,full engine - no scoping,717,0.805,0.742,0.063,0.053,0.073,3.682529712126311e-20
+MRR@6,full engine - no recent-turn buffer,717,0.805,0.751,0.054,0.044,0.064,2.47454681460323e-10
+"prompt tokens, all ages",full engine - flat vector,897,1467.648,1455.718,11.93,9.231,14.609,5.630991262285623e-19
+"prompt tokens, all ages",full engine - no scoping,897,1467.648,1466.825,0.823,-0.91,2.644,0.37909712488249336
+"prompt tokens, all ages",full engine - no recent-turn buffer,897,1467.648,1196.851,270.797,268.075,273.491,2.0674027303523446e-148
+"memory and history tokens, all ages",full engine - flat vector,897,402.612,390.682,11.93,9.231,14.609,5.630991262285623e-19
+"memory and history tokens, all ages",full engine - no scoping,897,402.612,401.789,0.823,-0.91,2.644,0.37909712488249336
+"memory and history tokens, all ages",full engine - no recent-turn buffer,897,402.612,131.815,270.797,268.075,273.491,2.0674027303523446e-148

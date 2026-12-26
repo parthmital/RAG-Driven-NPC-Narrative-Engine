@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiClient, type SaveInfo } from "@/services/api";
 
-/** Fetch the saved session list on every mount. */
+/** Fetch the saved session list on every mount, and again on `retry`. */
 export function useSavedSessions() {
 	const [saves, setSaves] = useState<SaveInfo[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [failed, setFailed] = useState(false);
 
-	useEffect(() => {
+	const retry = useCallback(() => {
 		setIsLoading(true);
+		setFailed(false);
 		apiClient
 			.listSessions()
 			.then(setSaves)
@@ -19,5 +20,7 @@ export function useSavedSessions() {
 			.finally(() => setIsLoading(false));
 	}, []);
 
-	return { saves, isLoading, failed };
+	useEffect(retry, [retry]);
+
+	return { saves, isLoading, failed, retry };
 }

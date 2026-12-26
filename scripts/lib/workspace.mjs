@@ -35,7 +35,7 @@ export const fail = (msg) =>
 
 export class SetupError extends Error {}
 
-/** Point every tool cache inside the repository and set local URL defaults. */
+/** Point every tool cache inside the repository. */
 export function repoEnv() {
 	const hf = path.join(CACHE, "huggingface");
 	const env = {
@@ -47,6 +47,7 @@ export function repoEnv() {
 		HF_HOME: hf,
 		HUGGINGFACE_HUB_CACHE: path.join(hf, "hub"),
 		SENTENCE_TRANSFORMERS_HOME: path.join(hf, "sentence-transformers"),
+		PLAYWRIGHT_BROWSERS_PATH: path.join(CACHE, "playwright"),
 		TORCH_HOME: path.join(CACHE, "torch"),
 		XDG_CACHE_HOME: CACHE,
 		PYTHONPYCACHEPREFIX: path.join(CACHE, "pycache"),
@@ -55,10 +56,6 @@ export function repoEnv() {
 		TQDM_DISABLE: "1",
 	};
 	delete env.TRANSFORMERS_CACHE;
-	env.FRONTEND_URL ||= "http://localhost:8080";
-	env.CORS_ORIGINS ||= env.FRONTEND_URL;
-	env.VITE_API_URL ||= "http://localhost:8000";
-	env.VITE_DEV_HOST ||= "localhost";
 	return env;
 }
 
