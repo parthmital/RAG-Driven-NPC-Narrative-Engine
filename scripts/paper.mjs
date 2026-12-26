@@ -31,6 +31,10 @@ const BUILDS = [
 	{ name: "main-anonymised", check: false },
 	{ name: "supplementary-anonymised" },
 	{ name: "main-anonymised" },
+	// Quotes confidential reviews, so it is Git-ignored and may be absent.
+	...(fs.existsSync(path.join(PAPER, "response.tex"))
+		? [{ name: "response", bibtex: false }]
+		: []),
 	{ name: "main-title-page", bibtex: false },
 	{ name: "main-no-references" },
 ];

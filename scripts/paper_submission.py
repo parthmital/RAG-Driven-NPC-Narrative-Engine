@@ -7,7 +7,9 @@ The manuscript and supplement packages are double-anonymised sources: every
 blocks are removed, the GitHub link and commit hashes are replaced, and the
 build fails if any identifying string is left in a source or PDF. Each package
 is compiled with Tectonic in a clean folder before it is zipped, so the zip
-holds exactly what compiled. The title page and conflict-of-interest statement
+holds exactly what compiled. For the revision it also writes the point-by-point
+response and copies of both documents with the changes since the submitted
+version in blue (scripts/paper_highlight.py). The title page and conflict-of-interest statement
 are written as Word files, which the portal requires for the title page.
 """
 
@@ -19,14 +21,18 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 from pypdf import PdfReader
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from paper_highlight import highlight, submitted_text  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 PAPER = ROOT / "docs" / "paper"
-PLOTS = ROOT / "notebooks" / "outputs" / "plots"
+FIGURES = (ROOT / "notebooks" / "outputs" / "plots", PAPER / "figures")
 TECTONIC = ROOT / "docs" / "tectonic.exe"
 OUT = ROOT / "submission"
 BUILD = ROOT / ".agent-local" / "tmp" / "submission-build"
@@ -50,8 +56,8 @@ HASH = re.compile(r"\b[0-9a-f]{40}\b")
 MAX_MANUSCRIPT_PAGES = 10
 
 TITLE = (
-    "Memory and State Control for LLM-Driven NPC Dialogue: Scoped Dual-Tier Memory "
-    "and Pre-Commit Invariant Validation under a Paired, Oracle-Audited Evaluation"
+    "Memory Retrieval and Pre-Commit State Validation for LLM-Driven NPC Dialogue: "
+    "A Paired Evaluation with Audited Invariants"
 )
 AUTHORS = [
     ("Parth Mital", "parth.mital2023@vitstudent.ac.in"),
@@ -97,17 +103,26 @@ def resolve_switches(text: str) -> str:
     return "\n".join(out)
 
 
-def scrub(text: str, partner: str) -> str:
+def acknowledgment() -> str:
+    """The manuscript's acknowledgment as plain text, for the title page."""
+    source = (PAPER / "main.tex").read_text(encoding="utf-8")
+    text = re.search(
+        r"\\section\*\{Acknowledgment\}\n\\pdfbookmark.*\n(.+)\n", source
+    ).group(1)
+    if "\\" in text:
+        sys.exit("The acknowledgment holds LaTeX commands: convert them for Word")
+    return text
+
+
+def scrub(text: str) -> str:
     text = resolve_switches(text)
     text = text.replace(GITHUB_REPO, ANON_REPO)
     text = HASH.sub("withheld", text)
-    text = re.sub(
-        r"\\externaldocument\[(\w+)-\]\{\w+\\Variant\}",
-        rf"\\externaldocument[\1-]{{{partner}}}",
-        text,
-    )
+    text = text.replace("{supplementary\\Variant}", "{supplementary}")
+    text = text.replace("{main\\Variant}", "{manuscript}")
     text = text.replace(
-        "\\graphicspath{{../../notebooks/outputs/plots/}}", "\\graphicspath{{figures/}}"
+        "\\graphicspath{{figures/}{../../notebooks/outputs/plots/}}",
+        "\\graphicspath{{figures/}}",
     )
     # Full-line comments describe the repository layout, not the paper.
     text = "\n".join(
@@ -153,19 +168,21 @@ def stage_sources() -> Path:
     shutil.rmtree(BUILD, ignore_errors=True)
     (BUILD / "figures").mkdir(parents=True)
     sources = {
-        "manuscript.tex": scrub(
-            (PAPER / "main.tex").read_text(encoding="utf-8"), "supplementary"
-        ),
-        "supplementary.tex": scrub(
-            (PAPER / "supplementary.tex").read_text(encoding="utf-8"), "manuscript"
-        ),
-        "paper-preamble.tex": scrub(
-            (PAPER / "paper-preamble.tex").read_text(encoding="utf-8"), ""
-        ),
+        name: scrub((PAPER / source).read_text(encoding="utf-8"))
+        for name, source in (
+            ("manuscript.tex", "main.tex"),
+            ("supplementary.tex", "supplementary.tex"),
+            ("paper-preamble.tex", "paper-preamble.tex"),
+            ("response.tex", "response.tex"),
+        )
+        if (PAPER / source).exists()
     }
+    old = submitted_text()
     # Each document is compiled on its own, so each defines the anonymous switch.
-    for name in ("manuscript.tex", "supplementary.tex"):
-        sources[name] = "\\def\\Anonymised{}\n" + sources[name]
+    for name in ("manuscript", "supplementary"):
+        text = "\\def\\Anonymised{}\n" + sources[f"{name}.tex"]
+        sources[f"{name}.tex"] = text
+        sources[f"{name}-highlighted.tex"] = highlight(text, old)
     for name, text in sources.items():
         hits = identifying_hits(text)
         if hits:
@@ -173,8 +190,9 @@ def stage_sources() -> Path:
         (BUILD / name).write_bytes(text.encode("utf-8"))
     for name in ("IEEEtran.cls", "references.bib"):
         shutil.copy2(PAPER / name, BUILD / name)
-    for png in PLOTS.glob("*.png"):
-        shutil.copy2(png, BUILD / "figures" / png.name)
+    for folder in FIGURES:
+        for figure in [*folder.glob("*.png"), *folder.glob("*.pdf")]:
+            shutil.copy2(figure, BUILD / "figures" / figure.name)
     return BUILD
 
 
@@ -266,11 +284,24 @@ def main() -> None:
     build = stage_sources()
     for name in ("manuscript", "supplementary", "manuscript"):
         tectonic(build, name)
-    problems = log_problems(build, "manuscript") + log_problems(build, "supplementary")
+    # These three only read the .aux files that the pair has now written.
+    extras = ["manuscript-highlighted", "supplementary-highlighted"]
+    # Quotes confidential reviews, so it is Git-ignored and may be absent.
+    if (build / "response.tex").exists():
+        extras.append("response")
+    with ThreadPoolExecutor(max_workers=len(extras)) as pool:
+        list(pool.map(lambda name: tectonic(build, name), extras))
+    problems = [
+        line
+        for name in ("manuscript", "supplementary", *extras)
+        for line in log_problems(build, name)
+    ]
     if problems:
         sys.exit("Package build problems:\n  " + "\n  ".join(problems))
     pages = check_pdf(build / "manuscript.pdf", MAX_MANUSCRIPT_PAGES)
     supplement_pages = check_pdf(build / "supplementary.pdf")
+    for name in extras:
+        check_pdf(build / f"{name}.pdf")
 
     shutil.rmtree(OUT, ignore_errors=True)
     common = ["paper-preamble.tex", "IEEEtran.cls", "references.bib"]
@@ -309,9 +340,16 @@ def main() -> None:
             ("body", AFFILIATION),
             ("body", f"E-mail: {AUTHORS[-1][1]}"),
             ("heading", "Acknowledgments"),
-            ("body", "None."),
+            ("body", acknowledgment()),
         ],
     )
+    revision = OUT / "6-revision-response-and-highlighted-changes"
+    revision.mkdir(parents=True)
+    if "response" in extras:
+        shutil.copy2(build / "response.pdf", revision / "response-to-reviewers.pdf")
+    for name in ("manuscript", "supplementary"):
+        shutil.copy2(build / f"{name}-highlighted.pdf", revision)
+
     docx(
         OUT / "3-conflict-of-interest" / "conflict-of-interest.docx",
         [

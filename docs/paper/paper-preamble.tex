@@ -28,7 +28,7 @@
 \hypersetup{colorlinks=true, linkcolor=linkblue, citecolor=citegreen,
   urlcolor=linkblue, filecolor=linkblue,
   bookmarksnumbered=true,
-  pdftitle={Memory and State Control for LLM-Driven NPC Dialogue}}
+  pdftitle={Memory Retrieval and Pre-Commit State Validation for LLM-Driven NPC Dialogue}}
 \ifdefined\Anonymised
   \def\Variant{-anonymised}
 \else
@@ -41,7 +41,7 @@
 \newcommand{\repo}{https://github.com/parthmital/RAG-Driven-NPC-Narrative-Engine}
 \newcommand{\evalcommit}{9b38dcfeb506b797c38a07a8bc357da707e34e7c}
 % Anonymous mirror of the repository for double-anonymous review (anonymous.4open.science,
-% created 2026-11-17, expires 2027-04-17). It serves the default branch at /r/<name>/<path>.
+% created 2026-11-17, expires 2027-04-17). It serves the review branch at /r/<name>/<path>.
 \newcommand{\anonrepo}{https://anonymous.4open.science/r/RAG-Driven-NPC-Narrative-Engine}
 % URL prefixes for files at the evaluated commit and on main. The engine packages in
 % Backend/ on main equal the evaluated commit (npm run check enforces this), so the anonymised copies point both at the mirror.
@@ -80,7 +80,8 @@
 \def\theHALG@line{\thealgorithm.\arabic{ALG@line}}
 \makeatother
 
-\graphicspath{{../../notebooks/outputs/plots/}}
+% figures/ holds the plots with descriptive names, drawn by scripts/paper_figures.py.
+\graphicspath{{figures/}{../../notebooks/outputs/plots/}}
 % Many full-width floats: let pages carry more of them so each lands next to its first mention.
 \setcounter{topnumber}{3}
 \setcounter{dbltopnumber}{3}
@@ -132,15 +133,15 @@
 \DeclareMathOperator{\foldl}{foldl}
 \DeclareMathOperator{\topk}{top}
 
-\newcommand{\PaperTitle}{Memory and State Control for LLM-Driven NPC Dialogue: Scoped Dual-Tier Memory and Pre-Commit Invariant Validation under a Paired, Oracle-Audited Evaluation}
+\newcommand{\PaperTitle}{Memory Retrieval and Pre-Commit State Validation for LLM-Driven NPC Dialogue: A Paired Evaluation with Audited Invariants}
 % \PaperAuthors: the author block and running heads (anonymous in the anonymised copies)
 \newcommand{\PaperAuthors}{%
 \ifdefined\Anonymised
   \author{Anonymous Authors\thanks{\codeavailability}}%
-  \markboth{November~2026}{Anonymous: Memory and State Control for LLM-Driven NPC Dialogue}%
+  \markboth{Revised manuscript}{Anonymous: Memory Retrieval and Pre-Commit State Validation for NPC Dialogue}%
 \else
   \author{Parth~Mital, Bhumika~Singh, Pranesh~Gopal, and~Kalyanaraman~P%
   \thanks{The authors are with the School of Computer Science and Engineering, Vellore Institute of Technology. Dr.\ Kalyanaraman P is the faculty author (e-mail: \href{mailto:parth.mital2023@vitstudent.ac.in}{\nolinkurl{parth.mital2023@vitstudent.ac.in}}, \href{mailto:bhumika.2023a@vitstudent.ac.in}{\nolinkurl{bhumika.2023a@vitstudent.ac.in}}, \href{mailto:pranesh.gopal2023@vitstudent.ac.in}{\nolinkurl{pranesh.gopal2023@vitstudent.ac.in}}, \href{mailto:pkalyanaraman@vit.ac.in}{\nolinkurl{pkalyanaraman@vit.ac.in}}).}%
   \thanks{\codeavailability}}%
-  \markboth{November~2026}{Mital \MakeLowercase{\textit{et al.}}: Memory and State Control for LLM-Driven NPC Dialogue}%
+  \markboth{Revised manuscript}{Mital \MakeLowercase{\textit{et al.}}: Memory Retrieval and Pre-Commit State Validation for NPC Dialogue}%
 \fi}
