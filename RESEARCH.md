@@ -1,7 +1,24 @@
 # Research Notes
 
 Purpose: dated evidence behind the paper's literature, venue, dependency, and design decisions. Read when: choosing or revisiting a library, reference, venue, or approach.
-Last verified: 2026-12-22.
+Last verified: 2026-12-26.
+
+## Revision of the paper after peer review (2026-12-26)
+
+**Brief.** Revise the paper after peer review without new GPU runs.
+
+**Findings.**
+
+- Recall@6 and MRR@6 had no cutoff at rank 6 in the notebook. The tables were recomputed from the released predictions.
+- The submitted text said that the rolling context held 401 tokens. It was capped at 1,600 characters like the other conditions. 401 is a calibration mean of the engine.
+- Equivalence needs a margin and an interval inside it (Lakens, 2017), so a non-significant interaction is now reported with the effects the design could detect.
+- Mutation testing (Jia and Harman, 2011) is the reference for checking the oracle with weakened barriers.
+
+**Decision.** Reposition the paper as an evaluation, name conditions in words, replace "pre-registered" with "specified before the final run", and mark all added analyses as post hoc.
+
+**Open.** Human ratings, a live run with the canonicaliser, and larger models remain undone. The paper names them as limits.
+
+**Sources.** [Lakens 2017](https://doi.org/10.1177/1948550617697177), [Jia and Harman 2011](https://doi.org/10.1109/TSE.2010.62), [IEEE ToG submission guidelines](https://www.transactions.games/submit/submission-guidelines).
 
 ## Frontend redesign (2026-12-22)
 

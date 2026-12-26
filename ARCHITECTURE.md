@@ -104,6 +104,8 @@ The notebook treats the backend as a library under test:
 
 So a backend change that alters a node's signature, the `LLMOutput` schema, or `build_prompt` can break the notebook. The published results belong to the evaluated commit, so the bundle does not follow the working tree. `npm run check` fails when an engine package (`schemas`, `core`, `game`, `memory`, `llm`, `graph`) or a shared limit in `config.py` differs from that commit. The API, session, and server code may change freely. To evaluate a changed engine, commit it, set `EVALUATED_COMMIT`, rewrite the bundle, and rerun the notebook. The run outputs live in [`notebooks/outputs/`](notebooks/outputs/); the README documents every file.
 
+The analysis can run without the notebook's GPUs. `scripts/paper_reanalysis.py` executes the notebook's own analysis cells on the released predictions, so a table has one implementation. `scripts/paper_posthoc.py` and `scripts/paper_figures.py` build on it. If an analysis cell changes, change the notebook, then refresh `notebooks/outputs/metrics/` with `paper_reanalysis.py --out`.
+
 ## Where new code goes
 
 - New event type: add it to `schemas/events.py`, validate it in `game/validator.py`, reduce it in `core/reducer.py`, and expose any new shape in `api/schemas.py` and `api/presenters.py`. Add tests. If the event can come from the model, add it to the prompt's allowed list in `llm/prompt_builder.py` and to the notebook's oracle.
