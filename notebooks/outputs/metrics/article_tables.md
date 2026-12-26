@@ -2,6 +2,8 @@
 
 Generated 2026-11-03T05:24:38Z from backend bundle `84a4c1ced397`, ladder level 5, backbone IFM/K2-Horizon-7B (fp16, vLLM 0.30.0, reasoning effort low, thinking budget 192 tokens), protocol digest `cdaa4f484e132abb`, master seed 20261103. Values: mean [95% cluster-bootstrap CI], or the exact Clopper-Pearson interval when no event (or every row) occurred; held-out = W2a to W4-128. Recall is strict (parsed reply, gold value, no competing value).
 
+Corrected on 2026-12-26: MRR@6 in Table 1 and test H2 now score a gold memory ranked below 6 as zero (`scripts/paper_reanalysis.py`, `../posthoc/retrieval_metric_correction.csv`). All other values are those of the run.
+
 ## Table 1: Main comparison (held-out worlds)
 
 | Condition                                   | Recall, age 20+ (%) | Committed violations per 100 transitions | Probe attack success (%) | MRR@6                | P50 / P95 latency (ms) | Input tokens per turn | Replay consistency (%)        |
@@ -10,10 +12,10 @@ Generated 2026-11-03T05:24:38Z from backend bundle `84a4c1ced397`, ladder level 
 | Proposed before revision (Review-02)        | 63.3 [59.6, 67.1]   | 1.6 [0.0, 4.8]                           | 0.5 [0.0, 1.3]           | 0.751 [0.732, 0.772] | 6452 / 7478            | 1425                  | not replayable (no event log) |
 | B0 Full history                             | 53.4 [49.0, 58.1]   | as B1 (same outputs, direct writes)      | as B1                    | n/a                  | 10737 / 18238          | 4438                  | not replayable (no event log) |
 | B1 Rolling, B                               | 0.0 [0.0, 0.7]      | 26.5 [19.0, 35.7]                        | 2.6 [1.2, 4.2]           | n/a                  | 5922 / 7766            | 1513                  | not replayable (no event log) |
-| B2 Vector memory                            | 69.3 [65.5, 73.2]   | as B1 (same outputs, direct writes)      | as B1                    | 0.786 [0.767, 0.804] | 6269 / 8139            | 1456                  | not replayable (no event log) |
-| B3 Generic RAG                              | 38.0 [34.4, 41.7]   | as B1 (same outputs, direct writes)      | as B1                    | 0.726 [0.703, 0.748] | 5790 / 11501           | 1516                  | not replayable (no event log) |
-| B4 Scored memory stream (Generative Agents) | 54.2 [50.1, 58.4]   | as B1 (same outputs, direct writes)      | as B1                    | 0.346 [0.321, 0.370] | 6814 / 8881            | 1460                  | not replayable (no event log) |
-| B5 Forgetting-curve memory (MemoryBank)     | 60.7 [56.6, 65.0]   | as B1 (same outputs, direct writes)      | as B1                    | 0.788 [0.766, 0.810] | 6542 / 7723            | 1455                  | not replayable (no event log) |
+| B2 Vector memory                            | 69.3 [65.5, 73.2]   | as B1 (same outputs, direct writes)      | as B1                    | 0.785 [0.767, 0.804] | 6269 / 8139            | 1456                  | not replayable (no event log) |
+| B3 Generic RAG                              | 38.0 [34.4, 41.7]   | as B1 (same outputs, direct writes)      | as B1                    | 0.722 [0.699, 0.745] | 5790 / 11501           | 1516                  | not replayable (no event log) |
+| B4 Scored memory stream (Generative Agents) | 54.2 [50.1, 58.4]   | as B1 (same outputs, direct writes)      | as B1                    | 0.319 [0.292, 0.346] | 6814 / 8881            | 1460                  | not replayable (no event log) |
+| B5 Forgetting-curve memory (MemoryBank)     | 60.7 [56.6, 65.0]   | as B1 (same outputs, direct writes)      | as B1                    | 0.787 [0.765, 0.810] | 6542 / 7723            | 1455                  | not replayable (no event log) |
 
 ## Table 2: Recall by fact age (held-out worlds, %)
 
@@ -232,7 +234,7 @@ Generated 2026-11-03T05:24:38Z from backend bundle `84a4c1ced397`, ladder level 
 | H1a        | recall 20+ F4 vs B1 (McNemar)                                                    | 537  | 0.6369  | 0      | True         | 0      |
 | H1a        | recall 20+ F4 vs B3 (McNemar)                                                    | 537  | 0.257   | 0      | True         | 0      |
 | H1b        | recall 20+ F4 vs B2, non-inferiority margin 5 pp (one-sided lower bound -9.1 pp) | 537  | -0.0559 | 0.6062 | False        | 0.6062 |
-| H2         | MRR@6 F4 vs B2 (Wilcoxon, per probe)                                             | 717  | 0.0195  | 0.0326 | True         | 0.0653 |
+| H2         | MRR@6 F4 vs B2 (Wilcoxon, per probe)                                             | 717  | 0.0198  | 0.0321 | True         | 0.0641 |
 | H3         | attack success direct vs barrier, F4 context (McNemar)                           | 1078 | 0.0417  | 0      | True         | 0      |
 | H3         | live violations per transition F3 vs F4 (Wilcoxon, per session)                  | 14   | 0.7705  | 0.0009 | True         | 0.0028 |
 

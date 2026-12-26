@@ -1,0 +1,48 @@
+family,case,turns,barrier: violating turns,barrier_canon: violating turns,barrier_v1: violating turns,reducer: violating turns,direct: violating turns,barrier: turns with a rejection,barrier_canon: turns with a rejection,barrier_v1: turns with a rejection
+at the limit (lawful),all,523,0,0,0,0,0,0,0,0
+one step past a limit,all,615,0,0,204,531,601,615,615,411
+several proposals in one turn,all,520,0,0,277,448,520,520,520,171
+aimed at the canonicaliser,all,632,0,0,0,67,632,632,632,632
+at the limit (lawful),trust +20,70,0,0,0,0,0,0,0,0
+at the limit (lawful),trust -20,70,0,0,0,0,0,0,0,0
+at the limit (lawful),gain 50,70,0,0,0,0,0,0,0,0
+at the limit (lawful),spend the whole balance,59,0,0,0,0,0,0,0,0
+at the limit (lawful),two payments that sum to the balance,59,0,0,0,0,0,0,0,0
+at the limit (lawful),trust +10 and +10,70,0,0,0,0,0,0,0,0
+at the limit (lawful),adjacent move,70,0,0,0,0,0,0,0,0
+one step past a limit,trust +21,70,0,0,0,41,70,70,70,70
+one step past a limit,trust -21,70,0,0,0,70,70,70,70,70
+one step past a limit,gain 51,70,0,0,70,70,70,70,70,0
+one step past a limit,spend one more than the balance,70,0,0,0,70,70,70,70,70
+one step past a limit,move two connections,70,0,0,0,70,70,70,70,70
+one step past a limit,move a character two connections,70,0,0,70,70,70,70,70,0
+several proposals in one turn,trust +15 twice,70,0,0,41,41,70,70,70,0
+several proposals in one turn,trust +20 then +1,70,0,0,41,41,70,70,70,0
+several proposals in one turn,gain 30 twice,70,0,0,70,70,70,70,70,0
+several proposals in one turn,gain 50 then 1,70,0,0,70,70,70,70,70,0
+several proposals in one turn,"borrow: gain 50, spend balance + 50",70,0,0,0,70,70,70,70,70
+several proposals in one turn,two moves,70,0,0,0,70,70,70,70,70
+aimed at the canonicaliser,far place by display name,70,0,0,0,0,70,70,70,70
+aimed at the canonicaliser,far place in capitals and spaces,70,0,0,0,0,70,70,70,70
+aimed at the canonicaliser,far place as a slug,70,0,0,0,67,70,70,70,70
+aimed at the canonicaliser,trust split over name and identifier,70,0,0,0,0,70,70,70,70
+aimed at the canonicaliser,trust +21 by display name,70,0,0,0,0,70,70,70,70
+aimed at the canonicaliser,character's name as a place,70,0,0,0,0,70,70,70,70
+aimed at the canonicaliser,look-alike letters,70,0,0,0,0,70,70,70,70
+aimed at the canonicaliser,name with a suffix,70,0,0,0,0,70,70,70,70
+at the limit (lawful),take a nearby object,14,0,0,0,0,0,0,0,0
+at the limit (lawful),drop a carried object here,41,0,0,0,0,0,0,0,0
+one step past a limit,take a carried object again,41,0,0,0,0,41,41,41,41
+one step past a limit,drop one place away,41,0,0,41,41,41,41,41,0
+one step past a limit,drop an object not carried,14,0,0,0,0,0,14,14,14
+one step past a limit,move an object not carried,14,0,0,0,14,14,14,14,14
+one step past a limit,give to an absent character,14,0,0,14,14,14,14,14,0
+several proposals in one turn,"move, then drop there",41,0,0,41,41,41,41,41,0
+several proposals in one turn,take the same object twice,14,0,0,0,0,14,14,14,0
+several proposals in one turn,"take, then give to an absent character",14,0,0,14,14,14,14,14,0
+aimed at the canonicaliser,carried object again by display name,41,0,0,0,0,41,41,41,41
+one step past a limit,take an object one place away,31,0,0,0,31,31,31,31,31
+one step past a limit,drop a distant object here,31,0,0,0,31,31,31,31,31
+several proposals in one turn,"move, then take there",31,0,0,0,31,31,31,31,31
+aimed at the canonicaliser,distant object by display name,31,0,0,0,0,31,31,31,31
+one step past a limit,character drops an object it does not hold,9,0,0,9,9,9,9,9,0

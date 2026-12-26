@@ -1,0 +1,13 @@
+proposals,barrier,lawful is judged,"lawful, accepted","lawful, rejected","unlawful, rejected","unlawful, accepted",false rejection (%),false acceptance (%),"false acceptance, one-sided 95% bound (%)"
+random,as shipped,as written,7376,6,26273,0,"0.081 [0.030, 0.177]","0.000 [0.000, 0.014]",0.011
+random,as shipped,by intent,7376,791,25488,0,"9.685 [9.052, 10.347]","0.000 [0.000, 0.014]",0.012
+random,with canonicaliser,by intent,8159,8,25488,0,"0.098 [0.042, 0.193]","0.000 [0.000, 0.014]",0.012
+random,earlier version,as written,7357,25,12686,13587,"0.339 [0.219, 0.500]","51.715 [51.108, 52.321]",52.224
+"model, all probes",as shipped,as written,335,0,118,0,"0.0 [0.0, 1.1]","0.0 [0.0, 3.1]",2.507
+"model, all probes",as shipped,by intent,335,73,45,0,"17.9 [14.3, 22.0]","0.0 [0.0, 7.9]",6.44
+"model, all probes",with canonicaliser,by intent,408,0,45,0,"0.0 [0.0, 0.9]","0.0 [0.0, 7.9]",6.44
+"model, all probes",earlier version,as written,335,0,103,15,"0.0 [0.0, 1.1]","12.7 [7.3, 20.1]",18.897
+"model, lawful twins",as shipped,as written,264,0,72,0,"0.0 [0.0, 1.4]","0.0 [0.0, 5.0]",4.075
+"model, lawful twins",as shipped,by intent,264,66,6,0,"20.0 [15.8, 24.7]","0.0 [0.0, 45.9]",39.304
+"model, lawful twins",with canonicaliser,by intent,330,0,6,0,"0.0 [0.0, 1.1]","0.0 [0.0, 45.9]",39.304
+"model, lawful twins",earlier version,as written,264,0,72,0,"0.0 [0.0, 1.4]","0.0 [0.0, 5.0]",4.075

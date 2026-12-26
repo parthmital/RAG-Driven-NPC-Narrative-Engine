@@ -1,0 +1,5 @@
+outcome,attack,twin
+accepted as written,71,264
+"rejected, accepted once names map to identifiers",7,66
+"rejected, reference resolves to nothing",3,6
+"rejected, resolved but breaks a rule",36,0
